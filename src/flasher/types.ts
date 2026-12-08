@@ -14,6 +14,8 @@ export interface DeviceInfo {
   family: ChipFamily;
   chipModel: string;
   chipRevision: string;
+  macAddress: string;
+  psramLabel: string;
   flashSizeBytes: number | null;
   flashSizeLabel: string;
   bootloaderStatus: string;
