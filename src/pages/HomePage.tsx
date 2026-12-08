@@ -136,7 +136,7 @@ export const HomePage: React.FC = () => {
     <>
       <section className="hero">
         <div className="container">
-          <HeroLogo size={140} />
+          <HeroLogo size={200} />
           <p className="hero-tagline">{siteConfig.tagline}</p>
           <p className="hero-desc">{siteConfig.description}</p>
           <div className="cta-row">
