@@ -1,0 +1,14 @@
+{
+  "name": "ghostechrepair-intake-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test ../tests/backend.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "3.99.0"
+  }
+}

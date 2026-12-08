@@ -1,0 +1,207 @@
+import { EsptoolDriver } from './EsptoolDriver';
+import { AmebaDSerialAdapter } from './amebadProtocol.mjs';
+import type {
+  ChipFamily,
+  DeviceInfo,
+  FirmwareFileEntry,
+  FlasherLogger,
+} from '../types';
+
+export type TargetPlatformHint = 'auto' | 'espressif' | 'realtek-amebad';
+
+export class DriverManager {
+  private espDriver: EsptoolDriver | null = null;
+  private amebaDriver: AmebaDSerialAdapter | null = null;
+  private activeFamily: ChipFamily = 'unsupported';
+  private port: SerialPort | null = null;
+  private logger: FlasherLogger;
+
+  constructor(logger: FlasherLogger) {
+    this.logger = logger;
+  }
+
+  async connect(
+    port: SerialPort,
+    platformHint: TargetPlatformHint = 'auto',
+    initialBaudRate = 115200
+  ): Promise<DeviceInfo> {
+    this.port = port;
+
+    if (platformHint === 'espressif' || platformHint === 'auto') {
+      try {
+        this.logger.log('info', 'Initializing Espressif bootloader probe...');
+        const esp = new EsptoolDriver(port, this.logger);
+        const info = await esp.connect(initialBaudRate);
+        this.espDriver = esp;
+        this.activeFamily = 'espressif';
+        return info;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.log('warn', `Espressif bootloader probe did not sync: ${msg}`);
+        try {
+          if (port.readable || port.writable) {
+            await port.close();
+          }
+        } catch {
+          // ignore
+        }
+        if (platformHint === 'espressif') {
+          return {
+            connected: true,
+            family: 'unsupported',
+            chipModel: 'Unidentified / No Bootloader Sync',
+            chipRevision: 'N/A',
+            flashSizeBytes: null,
+            flashSizeLabel: 'Unknown',
+            bootloaderStatus: 'Failed to enter Espressif ROM bootloader',
+            currentBaudRate: initialBaudRate,
+            compatible: false,
+            compatibilityReason:
+              'Could not synchronize with Espressif ROM bootloader. Check USB cable (data lines), close other serial monitors, or hold BOOT while pressing EN/RST.',
+            portLabel: 'Web Serial Port',
+            requiresManualBootloaderNote:
+              'Manual Bootloader Entry: Hold the BOOT (GPIO0) button, press and release EN/RST, then release BOOT and reconnect.',
+          };
+        }
+      }
+    }
+
+    if (platformHint === 'realtek-amebad' || platformHint === 'auto') {
+      try {
+        const ameba = new AmebaDSerialAdapter(port, this.logger);
+        await ameba.open(115200);
+        const detected = await ameba.probeDownloadMode();
+        if (detected) {
+          this.amebaDriver = ameba;
+          this.activeFamily = 'realtek-amebad';
+          return {
+            connected: true,
+            family: 'realtek-amebad',
+            chipModel: 'Realtek RTL8720DN (AmebaD / BW16)',
+            chipRevision: 'AmebaD',
+            flashSizeBytes: 2 * 1024 * 1024,
+            flashSizeLabel: '2MB (Standard BW16)',
+            bootloaderStatus: 'UART Download Mode Active (0x15 NAK)',
+            currentBaudRate: 115200,
+            compatible: true,
+            compatibilityReason:
+              'AmebaD UART download mode detected. Requires user-supplied imgtool_flashloader_amebad.bin and target image binaries.',
+            portLabel: 'Web Serial Port',
+            requiresManualBootloaderNote:
+              'Note: Standard AI-Thinker BW16 boards require D0/D1 UART wiring (or D0-D4 / D1-D5 bridge) and holding BURN while pressing RST.',
+          };
+        }
+        await ameba.close();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.log('warn', `AmebaD probe failed: ${msg}`);
+      }
+    }
+
+    this.activeFamily = 'unsupported';
+    return {
+      connected: true,
+      family: 'unsupported',
+      chipModel: 'Unsupported or Unresponsive Target',
+      chipRevision: 'N/A',
+      flashSizeBytes: null,
+      flashSizeLabel: 'Unknown',
+      bootloaderStatus: 'No supported bootloader protocol responded',
+      currentBaudRate: initialBaudRate,
+      compatible: false,
+      compatibilityReason:
+        'Target did not respond to Espressif ROM or Realtek AmebaD download protocols. Flashing is disabled to prevent device damage.',
+      portLabel: 'Web Serial Port',
+      requiresManualBootloaderNote:
+        'Verify board is in Download/Bootloader mode (ESP32: hold BOOT + tap RST; BW16: hold BURN + tap RST on D0/D1 UART).',
+    };
+  }
+
+  async changeBaudRate(newBaudRate: number): Promise<number> {
+    if (this.activeFamily === 'espressif' && this.espDriver) {
+      return this.espDriver.changeBaudRate(newBaudRate);
+    }
+    if (this.activeFamily === 'realtek-amebad') {
+      this.logger.log(
+        'info',
+        `AmebaD initial handshake remains at 115200; high-speed (${newBaudRate}) negotiation occurs during flashloader transfer.`
+      );
+      return 115200;
+    }
+    throw new Error('Baud rate change not supported for current device.');
+  }
+
+  async eraseAll(onProgress?: (percent: number, status: string) => void): Promise<void> {
+    if (this.activeFamily === 'espressif' && this.espDriver) {
+      return this.espDriver.eraseAll(onProgress);
+    }
+    throw new Error(
+      'Full chip erase over Web Serial is currently supported only on Espressif targets via esptool-js. For BW16, use Realtek AmebaD Image Tool.'
+    );
+  }
+
+  async flashFiles(
+    files: FirmwareFileEntry[],
+    eraseBeforeFlash: boolean,
+    onProgress: (fileIndex: number, written: number, total: number) => void
+  ): Promise<void> {
+    if (this.activeFamily === 'espressif' && this.espDriver) {
+      return this.espDriver.flashFiles(files, eraseBeforeFlash, onProgress);
+    }
+    if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
+      const flashloader = files.find((f) => f.role === 'flashloader');
+      const images = files.filter((f) => f.role !== 'flashloader');
+      if (!flashloader) {
+        throw new Error(
+          'Realtek BW16 / AmebaD requires imgtool_flashloader_amebad.bin (marked as Flashloader) before writing flash images.'
+        );
+      }
+      this.logger.log('info', `Uploading AmebaD flashloader (${flashloader.fileName})...`);
+      await this.amebaDriver.sendImageBlocks(flashloader.data, 0x00082000, (w, t) =>
+        onProgress(0, w, t)
+      );
+      for (let i = 0; i < images.length; i++) {
+        const img = images[i];
+        this.logger.log(
+          'info',
+          `Writing AmebaD image ${img.fileName} at ${img.offsetHex}...`
+        );
+        await this.amebaDriver.sendImageBlocks(img.data, img.offsetNum ?? 0x08000000, (w, t) =>
+          onProgress(i + 1, w, t)
+        );
+      }
+      this.logger.log('success', 'AmebaD image transfer complete.');
+      return;
+    }
+    throw new Error('Cannot flash: connected device is not supported.');
+  }
+
+  async resetDevice(): Promise<void> {
+    if (this.activeFamily === 'espressif' && this.espDriver) {
+      return this.espDriver.resetDevice();
+    }
+    throw new Error('Software reset is not supported for this target; press the physical RST button.');
+  }
+
+  async disconnect(): Promise<void> {
+    if (this.espDriver) {
+      await this.espDriver.disconnect();
+      this.espDriver = null;
+    }
+    if (this.amebaDriver) {
+      await this.amebaDriver.close();
+      this.amebaDriver = null;
+    }
+    if (this.port) {
+      try {
+        if (this.port.readable || this.port.writable) {
+          await this.port.close();
+        }
+      } catch {
+        // ignore
+      }
+      this.port = null;
+    }
+    this.activeFamily = 'unsupported';
+  }
+}

@@ -1,0 +1,13 @@
+name = "ghostechrepair-intake-worker"
+main = "src/worker.mjs"
+compatibility_date = "2026-01-15"
+
+[vars]
+ALLOWED_ORIGIN = "https://GH0ST3CH.github.io"
+ALLOW_LOCALHOST = "false"
+
+# Required secrets (configure via `wrangler secret put <NAME>`, NEVER commit):
+# - RECIPIENT_EMAIL       (Private destination inbox)
+# - RESEND_API_KEY        (Transactional email provider API key)
+# - FROM_EMAIL            (Verified sender address, e.g. "GTR Intake <intake@yourdomain.com>")
+# - TURNSTILE_SECRET_KEY  (Cloudflare Turnstile server-side secret)

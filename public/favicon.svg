@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="12" fill="#0A0C10"/>
+  <rect x="3" y="3" width="58" height="58" rx="9" stroke="#1E293B" stroke-width="2"/>
+  <path d="M14 20H24L28 14H40" stroke="#00D4FF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 44H26L30 50H46" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="14" r="3" fill="#00D4FF"/>
+  <circle cx="49" cy="50" r="3" fill="#22C55E"/>
+  <text x="15" y="38" fill="#F8FAFC" font-family="monospace" font-weight="700" font-size="18" letter-spacing="1">GTR</text>
+</svg>
