@@ -17,7 +17,7 @@ export const siteConfig = {
   abbreviation: 'GTR',
   tagline: 'Cybersecurity. Hardware. Open Source. Innovation.',
   description:
-    'GhosTechRepair is a technology-focused platform dedicated to cybersecurity, hardware development, electronics repair, and open-source innovation.',
+    'Where cybersecurity research, hardware modifications, electronics repair, and open-source engineering come together.',
   logoUrl: 'https://github.com/GH0ST3CH.png',
   shopUrl: 'https://makinggk.com/',
   githubUsername: 'GH0ST3CH',
