@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCopy,
   Cpu,
+  Download,
   FolderPlus,
   HardDriveUpload,
   Info,
@@ -52,14 +53,32 @@ export const WebFlasherPage: React.FC = () => {
   const hasWebSerial =
     typeof navigator !== 'undefined' && 'serial' in navigator && isSecure;
 
-  const [platformHint, setPlatformHint] = useState<TargetPlatformHint>('auto');
+  const [platformHint, setPlatformHint] = useState<TargetPlatformHint>('espressif');
   const [selectedBaud, setSelectedBaud] = useState<number>(115200);
   const [device, setDevice] = useState<DeviceInfo>(INITIAL_DEVICE);
-  const [busyOp, setBusyOp] = useState<'idle' | 'connecting' | 'erasing' | 'flashing' | 'resetting'>('idle');
+  const [busyOp, setBusyOp] = useState<
+    'idle' | 'connecting' | 'erasing' | 'flashing' | 'reading' | 'resetting'
+  >('idle');
 
   const [files, setFiles] = useState<FirmwareFileEntry[]>([]);
   const [eraseBeforeFlash, setEraseBeforeFlash] = useState<boolean>(true);
   const [confirmModal, setConfirmModal] = useState<'erase' | 'flash-erase' | null>(null);
+
+  const [extractStartHex, setExtractStartHex] = useState<string>('0x0');
+  const [extractSizeHex, setExtractSizeHex] = useState<string>('0x400000');
+  const [extractProgress, setExtractProgress] = useState<{
+    active: boolean;
+    percent: number;
+    readBytes: number;
+    totalBytes: number;
+    status: string;
+  }>({
+    active: false,
+    percent: 0,
+    readBytes: 0,
+    totalBytes: 0,
+    status: 'Idle',
+  });
 
   const [eraseProgress, setEraseProgress] = useState<EraseProgress>({
     active: false,
@@ -144,10 +163,13 @@ export const WebFlasherPage: React.FC = () => {
       });
       driverRef.current = manager;
 
-      appendLog('info', `Opening serial connection at 115200 bps (${platformHint} probe)...`);
+      appendLog('info', `Opening serial connection at 115200 bps (${platformHint})...`);
       const info = await manager.connect(port, platformHint, 115200);
       setDevice(info);
       setSelectedBaud(info.currentBaudRate);
+      if (info.flashSizeBytes) {
+        setExtractSizeHex(`0x${info.flashSizeBytes.toString(16)}`);
+      }
 
       if (info.compatible && selectedBaud !== 115200) {
         const applied = await manager.changeBaudRate(selectedBaud);
@@ -167,7 +189,7 @@ export const WebFlasherPage: React.FC = () => {
   };
 
   const handleDisconnect = async () => {
-    if (busyOp === 'erasing' || busyOp === 'flashing') return;
+    if (busyOp === 'erasing' || busyOp === 'flashing' || busyOp === 'reading') return;
     await driverRef.current?.disconnect();
     driverRef.current = null;
     setDevice(INITIAL_DEVICE);
@@ -193,7 +215,6 @@ export const WebFlasherPage: React.FC = () => {
       const buffer = await file.arrayBuffer();
       const data = new Uint8Array(buffer);
 
-      // Suggest sensible default offset based on common filenames without forcing it
       const lower = file.name.toLowerCase();
       let defaultOffset = '0x10000';
       let role: 'firmware' | 'flashloader' = 'firmware';
@@ -325,6 +346,76 @@ export const WebFlasherPage: React.FC = () => {
     }
   };
 
+  const executeExtract = async () => {
+    if (!driverRef.current || !device.compatible || busyOp !== 'idle') return;
+    const startParsed = parseHexOffset(extractStartHex);
+    const sizeParsed = parseHexOffset(extractSizeHex);
+    if (!startParsed.valid || startParsed.value === null) {
+      appendLog('error', `Invalid extraction start address: ${extractStartHex}`);
+      return;
+    }
+    if (!sizeParsed.valid || !sizeParsed.value || sizeParsed.value <= 0) {
+      appendLog('error', `Invalid extraction length: ${extractSizeHex}`);
+      return;
+    }
+
+    setBusyOp('reading');
+    setExtractProgress({
+      active: true,
+      percent: 0,
+      readBytes: 0,
+      totalBytes: sizeParsed.value,
+      status: 'Reading flash memory...',
+    });
+
+    try {
+      const data = await driverRef.current.readFlash(
+        startParsed.value,
+        sizeParsed.value,
+        (readBytes, totalBytes) => {
+          const pct = totalBytes > 0 ? Math.min(100, Math.round((readBytes / totalBytes) * 100)) : 0;
+          setExtractProgress({
+            active: true,
+            percent: pct,
+            readBytes,
+            totalBytes,
+            status: `Extracting flash (${pct}%)`,
+          });
+        }
+      );
+
+      const safeChip = device.chipModel.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `${safeChip}_${extractStartHex}_${formatBytes(data.length).replace(/\s+/g, '')}.bin`;
+      const blob = new Blob([data.slice().buffer], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setExtractProgress({
+        active: false,
+        percent: 100,
+        readBytes: data.length,
+        totalBytes: data.length,
+        status: `Downloaded ${filename}`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog('error', `Firmware extraction failed: ${msg}`);
+      setExtractProgress((prev) => ({
+        ...prev,
+        active: false,
+        status: 'Extraction failed — see terminal',
+      }));
+    } finally {
+      setBusyOp('idle');
+    }
+  };
+
   const handleReset = async () => {
     if (!driverRef.current || busyOp !== 'idle') return;
     setBusyOp('resetting');
@@ -359,12 +450,11 @@ export const WebFlasherPage: React.FC = () => {
           <HeroLogo size={140} />
           <h1 className="section-title">Web Flasher</h1>
           <p className="section-subtitle">
-            Connect supported microcontrollers over USB-Serial to identify hardware, erase flash,
-            and write firmware images directly from your browser.
+            Connect supported microcontrollers over USB-Serial to identify hardware, extract
+            existing flash, erase flash, and write firmware images directly from your browser.
           </p>
         </div>
 
-        {/* Browser Compatibility & Security Warnings */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
           {!hasWebSerial && (
             <div className="alert alert-danger">
@@ -390,7 +480,6 @@ export const WebFlasherPage: React.FC = () => {
         </div>
 
         <div className="flasher-layout">
-          {/* Left Column: Connection, Files, Operations */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {/* 1. Connection & Hardware Detection */}
             <div className="card">
@@ -427,7 +516,7 @@ export const WebFlasherPage: React.FC = () => {
 
               <div className="form-grid" style={{ marginBottom: '1rem' }}>
                 <div className="field">
-                  <label htmlFor="target-family">Target Platform Probe</label>
+                  <label htmlFor="target-family">Target Platform</label>
                   <select
                     id="target-family"
                     className="select"
@@ -435,8 +524,7 @@ export const WebFlasherPage: React.FC = () => {
                     disabled={device.connected || isBusy}
                     onChange={(e) => setPlatformHint(e.target.value as TargetPlatformHint)}
                   >
-                    <option value="auto">Auto-Detect (Espressif / BW16)</option>
-                    <option value="espressif">Espressif (ESP32 / S2 / S3 / C3 / C6 / H2 / P4)</option>
+                    <option value="espressif">Espressif (ESP32 / S2 / S3 / C2 / C3 / C5 / C6 / H2 / P4)</option>
                     <option value="realtek-amebad">Realtek AmebaD (BW16 / RTL8720DN)</option>
                   </select>
                 </div>
@@ -472,7 +560,7 @@ export const WebFlasherPage: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={!device.connected || busyOp === 'erasing' || busyOp === 'flashing'}
+                  disabled={!device.connected || busyOp === 'erasing' || busyOp === 'flashing' || busyOp === 'reading'}
                   onClick={handleDisconnect}
                 >
                   <PowerOff size={16} />
@@ -564,9 +652,9 @@ export const WebFlasherPage: React.FC = () => {
 
               {files.length === 0 ? (
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                  No firmware files loaded. Add a single merged <code>.bin</code> or multiple
-                  partition/application binaries with their hexadecimal flash offsets (e.g.,{' '}
-                  <code>0x1000</code>, <code>0x8000</code>, <code>0x10000</code>).
+                  No firmware files loaded. You can run <strong>Full Erase</strong> or{' '}
+                  <strong>Extract Firmware</strong> without loading any files, or add{' '}
+                  <code>.bin</code> images here to flash.
                 </p>
               ) : (
                 <div className="firmware-list">
@@ -656,7 +744,7 @@ export const WebFlasherPage: React.FC = () => {
               )}
             </div>
 
-            {/* 3. Flash & Erase Operations */}
+            {/* 3. Flash, Erase & Reset Operations */}
             <div className="card">
               <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.1rem' }}>
                 3. Operations &amp; Progress
@@ -689,7 +777,7 @@ export const WebFlasherPage: React.FC = () => {
                 </span>
               </label>
 
-              <div className="cta-row" style={{ marginBottom: '1.25rem' }}>
+              <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '1.25rem' }}>
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -723,7 +811,6 @@ export const WebFlasherPage: React.FC = () => {
                 </button>
               </div>
 
-              {/* Separate Progress Indicators */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                 <div className="progress-wrap">
                   <div className="progress-header">
@@ -752,6 +839,86 @@ export const WebFlasherPage: React.FC = () => {
                       style={{ width: `${flashProgress.percent}%` }}
                     />
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Extract Firmware from Chip */}
+            <div className="card">
+              <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Download size={18} color="#fb923c" />
+                4. Extract Firmware from Chip
+              </h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1rem' }}>
+                Read raw flash memory from a connected Espressif chip and save it locally as a{' '}
+                <code>.bin</code> backup.
+              </p>
+
+              <div className="form-grid" style={{ marginBottom: '1rem' }}>
+                <div className="field">
+                  <label htmlFor="extract-start">Start Address (Hex)</label>
+                  <input
+                    id="extract-start"
+                    type="text"
+                    className="input input-mono"
+                    value={extractStartHex}
+                    disabled={isBusy}
+                    onChange={(e) => setExtractStartHex(e.target.value)}
+                    placeholder="0x0"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="extract-size">Length (Hex Bytes)</label>
+                  <input
+                    id="extract-size"
+                    type="text"
+                    className="input input-mono"
+                    value={extractSizeHex}
+                    disabled={isBusy}
+                    onChange={(e) => setExtractSizeHex(e.target.value)}
+                    placeholder="0x400000"
+                  />
+                </div>
+              </div>
+
+              <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!device.compatible || device.family !== 'espressif' || isBusy}
+                  onClick={executeExtract}
+                >
+                  <Download size={16} />
+                  {busyOp === 'reading' ? 'Extracting...' : 'Extract & Download .bin'}
+                </button>
+                {device.flashSizeBytes && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={isBusy}
+                    onClick={() => {
+                      setExtractStartHex('0x0');
+                      setExtractSizeHex(`0x${device.flashSizeBytes!.toString(16)}`);
+                    }}
+                  >
+                    Use Full Flash ({device.flashSizeLabel})
+                  </button>
+                )}
+              </div>
+
+              <div className="progress-wrap">
+                <div className="progress-header">
+                  <span>
+                    Extract Progress: {extractProgress.status} ({extractProgress.readBytes}/
+                    {extractProgress.totalBytes} B)
+                  </span>
+                  <span>{extractProgress.percent}%</span>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${extractProgress.percent}%` }}
+                  />
                 </div>
               </div>
             </div>
@@ -817,7 +984,6 @@ export const WebFlasherPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Destructive Operation Confirmation Modal */}
       {confirmModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
