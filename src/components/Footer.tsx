@@ -1,34 +1,15 @@
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { siteConfig } from '../config/siteConfig';
 import { useRouter } from '../router/Router';
 
 export const Footer: React.FC = () => {
   const { navigate } = useRouter();
-  const year = new Date().getFullYear();
 
   return (
     <footer className="footer">
       <div className="container footer-inner">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-          <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>
-            {siteConfig.brandName} ({siteConfig.abbreviation})
-          </span>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              color: 'var(--text-muted)',
-              fontSize: '0.82rem',
-            }}
-          >
-            <ShieldCheck size={14} color="#22c55e" />
-            Security-hardened static frontend &amp; isolated serverless backend.
-          </span>
-          <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-            &copy; {year} {siteConfig.brandName}. All rights reserved.
-          </span>
+        <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
+          {siteConfig.brandName}
         </div>
 
         <div className="footer-links">
@@ -85,6 +66,10 @@ export const Footer: React.FC = () => {
               {social.label}
             </a>
           ))}
+        </div>
+
+        <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+          {siteConfig.tagline}
         </div>
       </div>
     </footer>

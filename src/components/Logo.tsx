@@ -22,9 +22,9 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
           onError={() => setImgFailed(true)}
           style={{
             borderRadius: '8px',
-            border: '1px solid rgba(0, 212, 255, 0.35)',
+            border: '1px solid rgba(16, 185, 129, 0.4)',
             objectFit: 'cover',
-            backgroundColor: '#0A0C10',
+            backgroundColor: '#f1f5f9',
           }}
         />
       ) : (
@@ -35,20 +35,11 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
           fill="none"
           aria-hidden="true"
         >
-          <rect width="64" height="64" rx="12" fill="#0A0C10" />
-          <rect
-            x="2.5"
-            y="2.5"
-            width="59"
-            height="59"
-            rx="9.5"
-            stroke="#1F2937"
-            strokeWidth="2"
-          />
+          <rect width="64" height="64" rx="12" fill="#0F172A" />
           <text
             x="14"
             y="38"
-            fill="#F8FAFC"
+            fill="#10B981"
             fontFamily="monospace"
             fontWeight="700"
             fontSize="18"
@@ -64,10 +55,10 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
             fontWeight: 700,
             fontSize: '1.08rem',
             letterSpacing: '-0.01em',
-            color: '#F8FAFC',
+            color: '#0F172A',
           }}
         >
-          Ghos<span style={{ color: '#00D4FF' }}>Tech</span>Repair
+          Ghos<span style={{ color: '#059669' }}>Tech</span>Repair
         </span>
       )}
     </span>
