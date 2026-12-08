@@ -14,6 +14,7 @@ import {
   Terminal as TerminalIcon,
   Trash2,
 } from 'lucide-react';
+import { HeroLogo } from '../components/HeroLogo';
 import { DriverManager, TargetPlatformHint } from '../flasher/drivers/DriverManager';
 import { formatBytes, parseHexOffset, validateFirmwareFiles } from '../flasher/firmwareValidator.mjs';
 import type {
@@ -355,6 +356,7 @@ export const WebFlasherPage: React.FC = () => {
     <section className="section" style={{ borderBottom: 'none' }}>
       <div className="container">
         <div className="section-header">
+          <HeroLogo size={72} />
           <h1 className="section-title">Web Flasher</h1>
           <p className="section-subtitle">
             Connect supported microcontrollers over USB-Serial to identify hardware, erase flash,

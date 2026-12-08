@@ -10,6 +10,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { HeroLogo } from '../components/HeroLogo';
 import { FeaturedProject, siteConfig } from '../config/siteConfig';
 import { useRouter } from '../router/Router';
 
@@ -135,21 +136,7 @@ export const HomePage: React.FC = () => {
     <>
       <section className="hero">
         <div className="container">
-          <div style={{ marginBottom: '0.85rem', display: 'flex', justifyContent: 'center' }}>
-            <img
-              src={siteConfig.logoUrl}
-              alt={siteConfig.brandName}
-              width={96}
-              height={96}
-              style={{
-                filter: 'grayscale(100%) contrast(1.15)',
-                mixBlendMode: 'lighten',
-                background: 'transparent',
-                border: 'none',
-                objectFit: 'contain',
-              }}
-            />
-          </div>
+          <HeroLogo size={96} />
           <p className="hero-tagline">{siteConfig.tagline}</p>
           <p className="hero-desc">{siteConfig.description}</p>
           <div className="cta-row">
