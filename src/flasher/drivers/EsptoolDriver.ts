@@ -71,7 +71,6 @@ export class EsptoolDriver {
     const chipName = await this.loader.main();
     this.logger.log('success', `Chip identified via bootloader: ${chipName}`);
 
-    // Fix esptool-js SPI_REG_BASE offset for ESP32-C5/C6/C61/H2 so flash ID reads real SPI chip
     const chipObj = this.loader.chip as unknown as {
       SPI_REG_BASE?: number;
       getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
@@ -196,6 +195,30 @@ export class EsptoolDriver {
     await this.loader.eraseFlash();
     onProgress?.(100, 'Full flash erase complete.');
     this.logger.log('success', 'Flash erase completed.');
+  }
+
+  async readFlash(
+    startAddress: number,
+    sizeBytes: number,
+    onProgress?: (readBytes: number, totalBytes: number) => void
+  ): Promise<Uint8Array> {
+    if (!this.loader) throw new Error('Device not connected.');
+    this.logger.log(
+      'info',
+      `Reading ${sizeBytes} bytes from flash starting at 0x${startAddress.toString(16)}...`
+    );
+    const data = await this.loader.readFlash(
+      startAddress,
+      sizeBytes,
+      (_packet: Uint8Array, progress: number, totalSize: number) => {
+        onProgress?.(progress, totalSize);
+      }
+    );
+    this.logger.log(
+      'success',
+      `Extracted ${data.length} bytes from flash (MD5 verified by stub).`
+    );
+    return data;
   }
 
   async flashFiles(

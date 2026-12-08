@@ -7,7 +7,7 @@ import type {
   FlasherLogger,
 } from '../types';
 
-export type TargetPlatformHint = 'auto' | 'espressif' | 'realtek-amebad';
+export type TargetPlatformHint = 'espressif' | 'realtek-amebad';
 
 export class DriverManager {
   private espDriver: EsptoolDriver | null = null;
@@ -22,12 +22,12 @@ export class DriverManager {
 
   async connect(
     port: SerialPort,
-    platformHint: TargetPlatformHint = 'auto',
+    platformHint: TargetPlatformHint = 'espressif',
     initialBaudRate = 115200
   ): Promise<DeviceInfo> {
     this.port = port;
 
-    if (platformHint === 'espressif' || platformHint === 'auto') {
+    if (platformHint === 'espressif') {
       try {
         this.logger.log('info', 'Initializing Espressif bootloader probe...');
         const esp = new EsptoolDriver(port, this.logger);
@@ -45,28 +45,26 @@ export class DriverManager {
         } catch {
           // ignore
         }
-        if (platformHint === 'espressif') {
-          return {
-            connected: true,
-            family: 'unsupported',
-            chipModel: 'Unidentified / No Bootloader Sync',
-            chipRevision: 'N/A',
-            flashSizeBytes: null,
-            flashSizeLabel: 'Unknown',
-            bootloaderStatus: 'Failed to enter Espressif ROM bootloader',
-            currentBaudRate: initialBaudRate,
-            compatible: false,
-            compatibilityReason:
-              'Could not synchronize with Espressif ROM bootloader. Check USB cable (data lines), close other serial monitors, or hold BOOT while pressing EN/RST.',
-            portLabel: 'Web Serial Port',
-            requiresManualBootloaderNote:
-              'Manual Bootloader Entry: Hold the BOOT (GPIO0) button, press and release EN/RST, then release BOOT and reconnect.',
-          };
-        }
+        return {
+          connected: true,
+          family: 'unsupported',
+          chipModel: 'Unidentified / No Bootloader Sync',
+          chipRevision: 'N/A',
+          flashSizeBytes: null,
+          flashSizeLabel: 'Not Detected',
+          bootloaderStatus: 'Failed to enter Espressif ROM bootloader',
+          currentBaudRate: initialBaudRate,
+          compatible: false,
+          compatibilityReason:
+            'Could not synchronize with Espressif ROM bootloader. Check USB cable (data lines), close other serial monitors, or hold BOOT while pressing EN/RST.',
+          portLabel: 'Web Serial Port',
+          requiresManualBootloaderNote:
+            'Manual Bootloader Entry: Hold the BOOT (GPIO0) button, press and release EN/RST, then release BOOT and reconnect.',
+        };
       }
     }
 
-    if (platformHint === 'realtek-amebad' || platformHint === 'auto') {
+    if (platformHint === 'realtek-amebad') {
       try {
         const ameba = new AmebaDSerialAdapter(port, this.logger);
         await ameba.open(115200);
@@ -79,8 +77,8 @@ export class DriverManager {
             family: 'realtek-amebad',
             chipModel: 'Realtek RTL8720DN (AmebaD / BW16)',
             chipRevision: 'AmebaD',
-            flashSizeBytes: 2 * 1024 * 1024,
-            flashSizeLabel: '2MB (Standard BW16)',
+            flashSizeBytes: null,
+            flashSizeLabel: 'Not Reported by ROM Bootloader',
             bootloaderStatus: 'UART Download Mode Active (0x15 NAK)',
             currentBaudRate: 115200,
             compatible: true,
@@ -105,12 +103,12 @@ export class DriverManager {
       chipModel: 'Unsupported or Unresponsive Target',
       chipRevision: 'N/A',
       flashSizeBytes: null,
-      flashSizeLabel: 'Unknown',
+      flashSizeLabel: 'Not Detected',
       bootloaderStatus: 'No supported bootloader protocol responded',
       currentBaudRate: initialBaudRate,
       compatible: false,
       compatibilityReason:
-        'Target did not respond to Espressif ROM or Realtek AmebaD download protocols. Flashing is disabled to prevent device damage.',
+        'Target did not respond to the selected bootloader protocol. Flashing is disabled to prevent device damage.',
       portLabel: 'Web Serial Port',
       requiresManualBootloaderNote:
         'Verify board is in Download/Bootloader mode (ESP32: hold BOOT + tap RST; BW16: hold BURN + tap RST on D0/D1 UART).',
@@ -137,6 +135,19 @@ export class DriverManager {
     }
     throw new Error(
       'Full chip erase over Web Serial is currently supported only on Espressif targets via esptool-js. For BW16, use Realtek AmebaD Image Tool.'
+    );
+  }
+
+  async readFlash(
+    startAddress: number,
+    sizeBytes: number,
+    onProgress?: (readBytes: number, totalBytes: number) => void
+  ): Promise<Uint8Array> {
+    if (this.activeFamily === 'espressif' && this.espDriver) {
+      return this.espDriver.readFlash(startAddress, sizeBytes, onProgress);
+    }
+    throw new Error(
+      'Firmware extraction over Web Serial is currently supported only on Espressif targets via esptool-js.'
     );
   }
 
