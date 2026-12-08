@@ -6,11 +6,13 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
 
   return (
     <span
+      className="navbar-brand"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: '0.65rem',
         userSelect: 'none',
+        color: '#FFFFFF',
       }}
     >
       {!imgFailed && siteConfig.logoUrl ? (
@@ -22,7 +24,7 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
           onError={() => setImgFailed(true)}
           style={{
             borderRadius: '8px',
-            border: '1px solid rgba(249, 115, 22, 0.45)',
+            border: '1px solid rgba(255, 255, 255, 0.25)',
             objectFit: 'cover',
             backgroundColor: '#1a1d26',
           }}
@@ -39,7 +41,7 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
           <text
             x="14"
             y="38"
-            fill="#fb923c"
+            fill="#FFFFFF"
             fontFamily="monospace"
             fontWeight="700"
             fontSize="18"
@@ -55,10 +57,10 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
             fontWeight: 700,
             fontSize: '1.08rem',
             letterSpacing: '-0.01em',
-            color: '#F4F4F5',
+            color: '#FFFFFF',
           }}
         >
-          Ghos<span style={{ color: '#FB923C' }}>Tech</span>Repair
+          GhosTechRepair
         </span>
       )}
     </span>

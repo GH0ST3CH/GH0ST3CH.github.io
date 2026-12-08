@@ -9,7 +9,7 @@ export const Footer: React.FC = () => {
     <footer className="footer">
       <div className="container footer-inner">
         <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
-          {siteConfig.brandName}
+          {siteConfig.brandName} ({siteConfig.abbreviation})
         </div>
 
         <div className="footer-links">
@@ -66,10 +66,6 @@ export const Footer: React.FC = () => {
               {social.label}
             </a>
           ))}
-        </div>
-
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-          {siteConfig.tagline}
         </div>
       </div>
     </footer>
