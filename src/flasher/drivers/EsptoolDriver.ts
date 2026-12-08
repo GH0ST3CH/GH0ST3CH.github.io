@@ -71,7 +71,7 @@ export class EsptoolDriver {
     const chipName = await this.loader.main();
     this.logger.log('success', `Chip identified via bootloader: ${chipName}`);
 
-    // Fix known esptool-js SPI_REG_BASE offset for ESP32-C5/C6/C61/H2 so readFlashId() reads real SPI flash
+    // Fix esptool-js SPI_REG_BASE offset for ESP32-C5/C6/C61/H2 so flash ID reads real SPI chip
     const chipObj = this.loader.chip as unknown as {
       SPI_REG_BASE?: number;
       getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
@@ -91,30 +91,36 @@ export class EsptoolDriver {
     try {
       const loaderInternal = this.loader as unknown as {
         readFlashId?: () => Promise<number>;
+        flashId?: () => Promise<number | void>;
       };
+      let rawFlashId = 0;
       if (typeof loaderInternal.readFlashId === 'function') {
-        const rawFlashId = await loaderInternal.readFlashId();
-        if (rawFlashId && rawFlashId !== 0 && rawFlashId !== 0xffffff) {
-          const sizeId = (rawFlashId >> 16) & 0xff;
-          const match = JEDEC_FLASH_SIZES[sizeId];
-          if (match) {
-            flashSizeLabel = match.label;
-            flashSizeBytes = match.bytes;
-            this.detectedFlashLabel = match.label;
-            this.logger.log(
-              'info',
-              `Factual SPI Flash detected: ${match.label} (JEDEC ID: 0x${rawFlashId.toString(16)})`
-            );
-          } else {
-            flashSizeLabel = `Unknown (ID: 0x${rawFlashId.toString(16)})`;
-            this.logger.log(
-              'warn',
-              `Read JEDEC Flash ID 0x${rawFlashId.toString(16)}, but capacity code 0x${sizeId.toString(16)} is unrecognized.`
-            );
-          }
+        rawFlashId = await loaderInternal.readFlashId();
+      } else if (typeof loaderInternal.flashId === 'function') {
+        const res = await loaderInternal.flashId();
+        if (typeof res === 'number') rawFlashId = res;
+      }
+
+      if (rawFlashId && rawFlashId !== 0 && rawFlashId !== 0xffffff) {
+        const sizeId = (rawFlashId >> 16) & 0xff;
+        const match = JEDEC_FLASH_SIZES[sizeId];
+        if (match) {
+          flashSizeLabel = match.label;
+          flashSizeBytes = match.bytes;
+          this.detectedFlashLabel = match.label;
+          this.logger.log(
+            'info',
+            `Factual SPI Flash detected: ${match.label} (JEDEC ID: 0x${rawFlashId.toString(16)})`
+          );
         } else {
-          this.logger.log('warn', 'SPI Flash ID returned 0x0; flash size could not be detected.');
+          flashSizeLabel = `Unknown (ID: 0x${rawFlashId.toString(16)})`;
+          this.logger.log(
+            'warn',
+            `Read JEDEC Flash ID 0x${rawFlashId.toString(16)}, but capacity code 0x${sizeId.toString(16)} is unrecognized.`
+          );
         }
+      } else {
+        this.logger.log('warn', 'SPI Flash ID returned 0x0; flash size could not be detected.');
       }
     } catch {
       this.logger.log('warn', 'Could not read SPI Flash ID from hardware.');
