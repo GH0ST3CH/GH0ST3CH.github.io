@@ -132,7 +132,7 @@ export const RepairPage: React.FC = () => {
     <section className="section" style={{ borderBottom: 'none', padding: '2rem 0 3rem' }}>
       <div className="container" style={{ maxWidth: '880px' }}>
         <div className="section-header" style={{ marginBottom: '1.25rem' }}>
-          <HeroLogo size={72} />
+          <HeroLogo size={88} />
           <h1 className="section-title">Repair &amp; Hardware Modifications</h1>
           <p className="section-subtitle">
             Complete the form below to generate your repair request and open it in your email app.

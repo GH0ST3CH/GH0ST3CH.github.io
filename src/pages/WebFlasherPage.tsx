@@ -356,7 +356,7 @@ export const WebFlasherPage: React.FC = () => {
     <section className="section" style={{ borderBottom: 'none' }}>
       <div className="container">
         <div className="section-header">
-          <HeroLogo size={72} />
+          <HeroLogo size={88} />
           <h1 className="section-title">Web Flasher</h1>
           <p className="section-subtitle">
             Connect supported microcontrollers over USB-Serial to identify hardware, erase flash,
