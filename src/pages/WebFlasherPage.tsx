@@ -34,6 +34,8 @@ const INITIAL_DEVICE: DeviceInfo = {
   family: 'unsupported',
   chipModel: 'Not Connected',
   chipRevision: '—',
+  macAddress: '—',
+  psramLabel: '—',
   flashSizeBytes: null,
   flashSizeLabel: '—',
   bootloaderStatus: 'Idle',
@@ -582,6 +584,14 @@ export const WebFlasherPage: React.FC = () => {
                   <div className="info-value">{device.flashSizeLabel}</div>
                 </div>
                 <div className="info-item">
+                  <div className="info-label">MAC Address</div>
+                  <div className="info-value">{device.macAddress}</div>
+                </div>
+                <div className="info-item">
+                  <div className="info-label">PSRAM</div>
+                  <div className="info-value">{device.psramLabel}</div>
+                </div>
+                <div className="info-item">
                   <div className="info-label">Bootloader Status</div>
                   <div className="info-value">{device.bootloaderStatus}</div>
                 </div>
@@ -750,6 +760,7 @@ export const WebFlasherPage: React.FC = () => {
                 3. Operations &amp; Progress
               </h2>
 
+              {platformHint === 'espressif' && (
               <label
                 style={{
                   display: 'flex',
@@ -776,6 +787,7 @@ export const WebFlasherPage: React.FC = () => {
                   </span>
                 </span>
               </label>
+              )}
 
               <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '1.25rem' }}>
                 <button
@@ -783,22 +795,24 @@ export const WebFlasherPage: React.FC = () => {
                   className="btn btn-primary"
                   disabled={!device.compatible || !validation.valid || isBusy}
                   onClick={() =>
-                    eraseBeforeFlash ? setConfirmModal('flash-erase') : executeFlash()
+                    (platformHint === 'espressif' && eraseBeforeFlash) ? setConfirmModal('flash-erase') : executeFlash()
                   }
                 >
                   <CheckCircle2 size={16} />
                   {busyOp === 'flashing' ? 'Flashing...' : 'Flash Firmware'}
                 </button>
 
+                {platformHint === 'espressif' && (
                 <button
                   type="button"
                   className="btn btn-danger"
-                  disabled={!device.compatible || device.family !== 'espressif' || isBusy}
+                  disabled={!device.compatible || isBusy}
                   onClick={() => setConfirmModal('erase')}
                 >
                   <Trash2 size={16} />
                   {busyOp === 'erasing' ? 'Erasing...' : 'Full Erase'}
                 </button>
+                )}
 
                 <button
                   type="button"
@@ -812,6 +826,7 @@ export const WebFlasherPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                {platformHint === 'espressif' && (
                 <div className="progress-wrap">
                   <div className="progress-header">
                     <span>Erase Progress: {eraseProgress.status}</span>
@@ -824,6 +839,7 @@ export const WebFlasherPage: React.FC = () => {
                     />
                   </div>
                 </div>
+                )}
 
                 <div className="progress-wrap">
                   <div className="progress-header">
@@ -843,7 +859,8 @@ export const WebFlasherPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 4. Extract Firmware from Chip */}
+            {/* 4. Extract Firmware from Chip (Espressif only) */}
+            {platformHint === 'espressif' && (
             <div className="card">
               <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Download size={18} color="#fb923c" />
@@ -922,6 +939,7 @@ export const WebFlasherPage: React.FC = () => {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Right Column: Live Serial Terminal */}
