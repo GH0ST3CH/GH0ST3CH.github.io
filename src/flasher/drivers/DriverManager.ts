@@ -106,6 +106,8 @@ export class DriverManager {
       family: 'unsupported',
       chipModel: 'Unsupported or Unresponsive Target',
       chipRevision: 'N/A',
+      macAddress: 'N/A',
+      psramLabel: 'N/A',
       flashSizeBytes: null,
       flashSizeLabel: 'Not Detected',
       bootloaderStatus: 'No supported bootloader protocol responded',
