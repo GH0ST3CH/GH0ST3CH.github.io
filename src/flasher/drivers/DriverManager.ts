@@ -157,8 +157,10 @@ export class DriverManager {
         );
       }
       this.logger.log('info', `Uploading AmebaD flashloader (${flashloader.fileName})...`);
-      await this.amebaDriver.sendImageBlocks(flashloader.data, 0x00082000, (w, t) =>
-        onProgress(0, w, t)
+      await this.amebaDriver.sendImageBlocks(
+        flashloader.data,
+        0x00082000,
+        (w: number, t: number) => onProgress(0, w, t)
       );
       for (let i = 0; i < images.length; i++) {
         const img = images[i];
@@ -166,8 +168,10 @@ export class DriverManager {
           'info',
           `Writing AmebaD image ${img.fileName} at ${img.offsetHex}...`
         );
-        await this.amebaDriver.sendImageBlocks(img.data, img.offsetNum ?? 0x08000000, (w, t) =>
-          onProgress(i + 1, w, t)
+        await this.amebaDriver.sendImageBlocks(
+          img.data,
+          img.offsetNum ?? 0x08000000,
+          (w: number, t: number) => onProgress(i + 1, w, t)
         );
       }
       this.logger.log('success', 'AmebaD image transfer complete.');

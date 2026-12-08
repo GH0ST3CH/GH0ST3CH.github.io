@@ -1,5 +1,5 @@
 import { ESPLoader, Transport } from 'esptool-js';
-import type { IEspLoaderTerminal, FlashSizeValues } from 'esptool-js';
+import type { IEspLoaderTerminal } from 'esptool-js';
 import type { DeviceInfo, FirmwareFileEntry, FlasherLogger } from '../types';
 
 function parseFlashSizeToBytes(label: string): number | null {
@@ -62,28 +62,30 @@ export class EsptoolDriver {
     const chipName = await this.loader.main();
     this.logger.log('success', `Chip identified via bootloader: ${chipName}`);
 
-    let flashSizeLabel = 'Unknown';
-    let flashSizeBytes: number | null = null;
+    let flashSizeLabel = '4MB (assumed)';
+    let flashSizeBytes: number | null = parseFlashSizeToBytes('4MB');
     try {
-      const detected = await this.loader.getFlashSize();
-      if (detected) {
-        flashSizeLabel = `${Math.round(detected / 1024)}KB`;
-        if (detected >= 1024 * 1024) {
-          flashSizeLabel = `${Math.round(detected / (1024 * 1024))}MB`;
+      const loaderWithDetect = this.loader as unknown as {
+        detectFlashSize?: () => Promise<string>;
+      };
+      if (typeof loaderWithDetect.detectFlashSize === 'function') {
+        const detected = await loaderWithDetect.detectFlashSize();
+        if (detected) {
+          flashSizeLabel = detected;
+          flashSizeBytes = parseFlashSizeToBytes(detected) ?? flashSizeBytes;
+          this.flashSizeLabel = detected;
+          this.logger.log('info', `Flash memory detected: ${flashSizeLabel}`);
         }
-        flashSizeBytes = detected;
-        this.flashSizeLabel = flashSizeLabel;
-        this.logger.log('info', `Flash memory detected: ${flashSizeLabel}`);
       }
     } catch {
       this.logger.log('warn', 'Could not auto-detect flash size; defaulting to 4MB boundary.');
-      flashSizeLabel = '4MB (assumed)';
-      flashSizeBytes = parseFlashSizeToBytes('4MB');
     }
 
     let chipRevision = 'Not reported';
     try {
-      const chip = this.loader.chip;
+      const chip = this.loader.chip as unknown as {
+        getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
+      };
       if (chip && typeof chip.getChipRevision === 'function') {
         const rev = await chip.getChipRevision(this.loader);
         if (rev !== undefined && rev !== null) {
@@ -126,18 +128,21 @@ export class EsptoolDriver {
       return this.currentBaudRate;
     }
     this.logger.log('info', `Negotiating baud rate change to ${newBaudRate}...`);
+    const previousBaud = this.currentBaudRate;
     try {
-      await this.loader.changeBaud(newBaudRate);
+      this.loader.baudrate = newBaudRate;
+      await this.loader.changeBaud();
       this.currentBaudRate = newBaudRate;
       this.logger.log('success', `Baud rate updated to ${newBaudRate} bps.`);
       return newBaudRate;
     } catch (err) {
+      this.loader.baudrate = previousBaud;
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.log(
         'warn',
-        `Baud rate ${newBaudRate} failed (${msg}). Falling back to ${this.currentBaudRate} bps.`
+        `Baud rate ${newBaudRate} failed (${msg}). Falling back to ${previousBaud} bps.`
       );
-      return this.currentBaudRate;
+      return previousBaud;
     }
   }
 
@@ -162,11 +167,11 @@ export class EsptoolDriver {
       address: f.offsetNum ?? 0,
     }));
 
-    const sizeToken = (['256KB', '512KB', '1MB', '2MB', '4MB', '8MB', '16MB'].includes(
+    const sizeToken = ['256KB', '512KB', '1MB', '2MB', '4MB', '8MB', '16MB'].includes(
       this.flashSizeLabel
     )
       ? this.flashSizeLabel
-      : '4MB') as FlashSizeValues;
+      : '4MB';
 
     await this.loader.writeFlash({
       fileArray,
