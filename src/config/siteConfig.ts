@@ -15,7 +15,7 @@ export interface FeaturedProject {
 export const siteConfig = {
   brandName: 'GhosTechRepair',
   abbreviation: 'GTR',
-  tagline: 'Cybersecurity. Hardware. Open Source. Innovation.',
+  tagline: 'Cybersecurity. Hardware. Open Source.',
   description:
     'Where cybersecurity research, hardware modifications, electronics repair, and open-source engineering come together.',
   logoUrl: 'https://github.com/GH0ST3CH.png',
