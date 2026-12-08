@@ -6,10 +6,10 @@ interface HeroLogoProps {
 }
 
 /**
- * Renders a large, transparent-background, dual-tone (warm amber + cool slate-silver)
- * version of the brand logo that complements the website palette.
+ * Renders a light-gray transparent-background version of the brand logo
+ * framed cleanly to complement the #1a1d26 cards and #f97316 accent.
  */
-export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 200 }) => {
+export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 180 }) => {
   const [processedSrc, setProcessedSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,12 +51,13 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 200 }) => {
             }
           }
 
+          // Map foreground to soft light gray (#D4D4D8) matching the site's neutral silver-gray
           const rawLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
           const t = isLightBg ? 1 - rawLum : rawLum;
-          const mix = Math.min(1, Math.max(0, t * 1.15));
-          data[i] = Math.round(148 + (251 - 148) * mix);
-          data[i + 1] = Math.round(163 + (146 - 163) * mix);
-          data[i + 2] = Math.round(184 + (60 - 184) * mix);
+          const gray = Math.round(165 + 50 * Math.min(1, Math.max(0, t)));
+          data[i] = gray;
+          data[i + 1] = gray;
+          data[i + 2] = gray + 4;
         }
 
         ctx.putImageData(imageData, 0, 0);
@@ -76,24 +77,35 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 200 }) => {
   }, [size]);
 
   return (
-    <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}>
-      <img
-        src={processedSrc || siteConfig.logoUrl}
-        alt={siteConfig.brandName}
+    <div style={{ marginBottom: '1.1rem', display: 'flex', justifyContent: 'center' }}>
+      <div
         style={{
-          width: `${size}px`,
-          height: `${size}px`,
-          maxWidth: '55vw',
-          maxHeight: '55vw',
-          objectFit: 'contain',
-          background: 'transparent',
-          border: 'none',
-          mixBlendMode: processedSrc ? 'normal' : 'lighten',
-          filter: processedSrc
-            ? 'drop-shadow(0 0 2px rgba(249, 115, 22, 0.45)) drop-shadow(0 8px 20px rgba(0, 0, 0, 0.5))'
-            : 'invert(1) sepia(0.35) saturate(1.4) hue-rotate(340deg)',
+          padding: '14px',
+          borderRadius: '20px',
+          background: '#1a1d26',
+          border: '1.5px solid rgba(249, 115, 22, 0.55)',
+          boxShadow: '0 8px 28px rgba(0, 0, 0, 0.35)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
-      />
+      >
+        <img
+          src={processedSrc || siteConfig.logoUrl}
+          alt={siteConfig.brandName}
+          style={{
+            width: `${size}px`,
+            height: `${size}px`,
+            maxWidth: '48vw',
+            maxHeight: '48vw',
+            objectFit: 'contain',
+            background: 'transparent',
+            border: 'none',
+            mixBlendMode: processedSrc ? 'normal' : 'lighten',
+            filter: processedSrc ? 'none' : 'invert(1) grayscale(100%) brightness(0.85)',
+          }}
+        />
+      </div>
     </div>
   );
 };
