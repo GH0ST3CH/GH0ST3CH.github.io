@@ -88,7 +88,9 @@ function renderSocialIcon(id: string) {
 export const HomePage: React.FC = () => {
   const { navigate } = useRouter();
   const [activeTab, setActiveTab] = useState<HomeTab>('overview');
-  const [projects, setProjects] = useState<readonly FeaturedProject[]>(siteConfig.fallbackProjects);
+  const [projects, setProjects] = useState<readonly FeaturedProject[]>(
+    siteConfig.fallbackProjects
+  );
   const [projectsLive, setProjectsLive] = useState(false);
 
   useEffect(() => {
@@ -131,16 +133,11 @@ export const HomePage: React.FC = () => {
 
   return (
     <>
-      {/* Compact Hero */}
-      <section className="hero" style={{ padding: '2.5rem 0 2rem' }}>
+      <section className="hero">
         <div className="container">
-          <h1 style={{ marginBottom: '0.5rem' }}>{siteConfig.brandName}</h1>
-          <p className="hero-tagline" style={{ marginBottom: '0.75rem' }}>
-            {siteConfig.tagline}
-          </p>
-          <p className="hero-desc" style={{ marginBottom: '1.35rem' }}>
-            {siteConfig.description}
-          </p>
+          <h1>{siteConfig.brandName}</h1>
+          <p className="hero-tagline">{siteConfig.tagline}</p>
+          <p className="hero-desc">{siteConfig.description}</p>
           <div className="cta-row">
             <button
               type="button"
@@ -172,8 +169,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Tabbed Showcase (Zero Scroll Clutter) */}
-      <section className="section" style={{ padding: '1.75rem 0 3rem', borderBottom: 'none' }}>
+      <section className="section" style={{ borderBottom: 'none' }}>
         <div className="container">
           <div className="tab-bar" role="tablist" aria-label="Homepage Sections">
             <button
@@ -219,7 +215,7 @@ export const HomePage: React.FC = () => {
               {SERVICES_GRID.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.title} className="card">
+                  <div key={item.title} className="card card-centered">
                     <div className="card-icon">
                       <Icon size={20} />
                     </div>
@@ -236,11 +232,11 @@ export const HomePage: React.FC = () => {
               <div
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  marginBottom: '1rem',
-                  flexWrap: 'wrap',
-                  gap: '0.5rem',
+                  gap: '0.6rem',
+                  marginBottom: '1.25rem',
+                  textAlign: 'center',
                 }}
               >
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
@@ -262,13 +258,8 @@ export const HomePage: React.FC = () => {
                 {projects.map((project) => (
                   <div
                     key={project.name}
-                    className="card"
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '1rem',
-                    }}
+                    className="card card-centered"
+                    style={{ justifyContent: 'space-between', gap: '1rem' }}
                   >
                     <div>
                       <span className="badge badge-cyan" style={{ marginBottom: '0.7rem' }}>
@@ -282,7 +273,6 @@ export const HomePage: React.FC = () => {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-secondary btn-sm"
-                      style={{ alignSelf: 'flex-start' }}
                     >
                       View on GitHub
                       <ExternalLink size={14} />
@@ -294,55 +284,51 @@ export const HomePage: React.FC = () => {
           )}
 
           {activeTab === 'flasher' && (
-            <div className="card" style={{ borderColor: 'var(--border-tech)' }}>
-              <div className="grid-2" style={{ alignItems: 'center' }}>
-                <div>
-                  <span className="badge badge-cyan" style={{ marginBottom: '0.75rem' }}>
-                    Web Serial API // 100% Local Processing
-                  </span>
-                  <h3 style={{ fontSize: '1.3rem', marginBottom: '0.55rem' }}>
-                    Browser-Based Microcontroller Flasher
-                  </h3>
-                  <p style={{ marginBottom: '1rem' }}>
-                    Connect supported Espressif ESP32-family boards (via <code>esptool-js</code>)
-                    or Realtek BW16 (RTL8720DN) targets directly in desktop Chrome or Edge.
-                    Firmware binaries stay strictly in local browser memory.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => navigate('/flasher')}
-                  >
-                    <Cpu size={17} />
-                    Open Web Flasher
-                    <ArrowRight size={15} />
-                  </button>
+            <div className="card card-centered" style={{ borderColor: 'var(--border-tech)' }}>
+              <span className="badge badge-cyan" style={{ marginBottom: '0.75rem' }}>
+                Web Serial API // 100% Local Processing
+              </span>
+              <h3 style={{ fontSize: '1.35rem', marginBottom: '0.55rem' }}>
+                Browser-Based Microcontroller Flasher
+              </h3>
+              <p style={{ maxWidth: '640px', marginBottom: '1.25rem' }}>
+                Connect supported Espressif ESP32-family boards (via <code>esptool-js</code>) or
+                Realtek BW16 (RTL8720DN) targets directly in desktop Chrome or Edge. Firmware
+                binaries stay strictly in local browser memory.
+              </p>
+              <div className="info-grid" style={{ width: '100%', maxWidth: '720px', marginBottom: '1.35rem' }}>
+                <div className="info-item">
+                  <div className="info-label">Espressif</div>
+                  <div className="info-value">ESP32 / S2 / S3 / C2 / C3 / C5 / C6 / H2 / P4</div>
                 </div>
-                <div className="info-grid">
-                  <div className="info-item">
-                    <div className="info-label">Espressif</div>
-                    <div className="info-value">ESP32 / S2 / S3 / C2 / C3 / C5 / C6 / H2 / P4</div>
-                  </div>
-                  <div className="info-item">
-                    <div className="info-label">Realtek</div>
-                    <div className="info-value">BW16 (RTL8720DN / AmebaD)</div>
-                  </div>
-                  <div className="info-item">
-                    <div className="info-label">Operations</div>
-                    <div className="info-value">Multi-BIN Flash, Full Erase, Reset</div>
-                  </div>
-                  <div className="info-item">
-                    <div className="info-label">Browsers</div>
-                    <div className="info-value">Desktop Chrome &amp; Edge (HTTPS)</div>
-                  </div>
+                <div className="info-item">
+                  <div className="info-label">Realtek</div>
+                  <div className="info-value">BW16 (RTL8720DN / AmebaD)</div>
+                </div>
+                <div className="info-item">
+                  <div className="info-label">Operations</div>
+                  <div className="info-value">Multi-BIN Flash, Full Erase, Reset</div>
+                </div>
+                <div className="info-item">
+                  <div className="info-label">Browsers</div>
+                  <div className="info-value">Desktop Chrome &amp; Edge (HTTPS)</div>
                 </div>
               </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate('/flasher')}
+              >
+                <Cpu size={17} />
+                Open Web Flasher
+                <ArrowRight size={15} />
+              </button>
             </div>
           )}
 
           {activeTab === 'socials' && (
             <div className="grid-2">
-              <div className="card">
+              <div className="card card-centered">
                 <h3 style={{ marginBottom: '0.5rem' }}>Social Channels</h3>
                 <p style={{ marginBottom: '1.1rem' }}>
                   Follow hardware builds, repairs, and security projects across official
@@ -367,7 +353,7 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="card">
+              <div className="card card-centered">
                 <h3 style={{ marginBottom: '0.5rem' }}>Open-Source Philosophy</h3>
                 <p style={{ marginBottom: '1.1rem' }}>
                   Open-source projects, hands-on hardware experimentation, and practical education
