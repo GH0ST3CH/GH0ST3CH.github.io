@@ -54,6 +54,7 @@ export class EsptoolDriver {
     this.loader = new ESPLoader({
       transport: this.transport,
       baudrate: initialBaudRate,
+      romBaudrate: 115200,
       terminal: this.createTerminal(),
       debugLogging: false,
     });
@@ -129,14 +130,15 @@ export class EsptoolDriver {
     }
     this.logger.log('info', `Negotiating baud rate change to ${newBaudRate}...`);
     const previousBaud = this.currentBaudRate;
+    const loaderMutable = this.loader as unknown as { baudrate: number };
     try {
-      this.loader.baudrate = newBaudRate;
+      loaderMutable.baudrate = newBaudRate;
       await this.loader.changeBaud();
       this.currentBaudRate = newBaudRate;
       this.logger.log('success', `Baud rate updated to ${newBaudRate} bps.`);
       return newBaudRate;
     } catch (err) {
-      this.loader.baudrate = previousBaud;
+      loaderMutable.baudrate = previousBaud;
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.log(
         'warn',
