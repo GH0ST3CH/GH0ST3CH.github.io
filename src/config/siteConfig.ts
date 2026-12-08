@@ -17,9 +17,10 @@ export const siteConfig = {
   abbreviation: 'GTR',
   tagline: 'Cybersecurity. Hardware. Open Source. Innovation.',
   description:
-    'GhosTechRepair is a technology-focused platform dedicated to cybersecurity, hardware development, electronics repair, and open-source innovation. From experimenting with microcontrollers and developing custom hardware to repairing devices and exploring emerging cybersecurity technologies, this is where technology meets hands-on engineering.',
-  logoUrl: 'https://avatars.githubusercontent.com/u/261540092?v=4',
+    'GhosTechRepair is a technology-focused platform dedicated to cybersecurity, hardware development, electronics repair, and open-source innovation.',
+  logoUrl: 'https://github.com/GH0ST3CH.png',
   shopUrl: 'https://makinggk.com/',
+  githubUsername: 'GH0ST3CH',
   githubUrl: 'https://github.com/GH0ST3CH',
   supportUrl: 'https://buymeacoffee.com/ghostech',
   repairEmail: 'iamghostechrepair@gmail.com',
@@ -43,26 +44,26 @@ export const siteConfig = {
       url: 'https://www.tiktok.com/@ghostechrepair',
     },
   ] as SocialLink[],
-  featuredProjects: [
+  fallbackProjects: [
     {
-      name: 'Headless Nick',
-      tag: 'ESP32-C5 // Custom PCB',
+      name: 'Headless_Nick',
+      tag: 'C++ / Hardware',
       description:
-        'Dual Seeed Studio XIAO ESP32-C5 hardware build with crossed GPIO GhostLink, MicroSD tray, and 18650 TP4056 power for GhostESP lab testing.',
+        'Headless Nick is a GhostESP-compatible gadget for authorized wireless security research, hands-on learning and testing.',
       url: 'https://github.com/GH0ST3CH/Headless_Nick',
     },
     {
       name: 'BLE-Hound',
-      tag: 'Android // BLE Research',
+      tag: 'Kotlin / Android',
       description:
-        'Real-time Android Bluetooth Low Energy scanner classifying trackers, cyber gadgets, and drones with live RSSI proximity and signature matching.',
+        'An Android app that actively scans and identifies nearby BLE devices like trackers, gadgets, and drones in real time.',
       url: 'https://github.com/GH0ST3CH/BLE-Hound',
     },
     {
       name: 'Wio-Terminal-TechNet',
-      tag: 'RTL8720DN // Dual-Band',
+      tag: 'C / Firmware',
       description:
-        'Standalone Wio Terminal firmware featuring 2.4/5 GHz wireless utilities, BLE MAC monitoring, BadUSB payloads, and SD card integration.',
+        'Firmware for the Seeed Studio Wio Terminal with IT, pentesting, and privacy focused functions.',
       url: 'https://github.com/GH0ST3CH/Wio-Terminal-TechNet',
     },
   ] as FeaturedProject[],
