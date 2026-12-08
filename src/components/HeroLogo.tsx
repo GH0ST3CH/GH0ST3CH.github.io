@@ -6,8 +6,8 @@ interface HeroLogoProps {
 }
 
 /**
- * Renders the logo with its solid background removed, filled in very light gray
- * (#D4D4D8) with a crisp orange (#F97316) outline around the silhouette.
+ * Renders the logo with its solid background removed, filled in pure black (#000000)
+ * with a crisp orange (#F97316) outline around the silhouette.
  */
 export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 180 }) => {
   const [processedSrc, setProcessedSrc] = useState<string | null>(null);
@@ -50,10 +50,10 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 180 }) => {
             }
           }
 
-          // Very light gray (#D4D4D8), not quite pure white
-          data[i] = 212;
-          data[i + 1] = 212;
-          data[i + 2] = 216;
+          // Pure black fill (#000000)
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 0;
         }
 
         ctx.putImageData(imageData, 0, 0);
@@ -87,7 +87,7 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 180 }) => {
           border: 'none',
           filter: processedSrc
             ? 'drop-shadow(0 0 1.5px #f97316) drop-shadow(0 0 1.5px #f97316)'
-            : 'invert(1) grayscale(100%) brightness(0.84) drop-shadow(0 0 1.5px #f97316)',
+            : 'grayscale(100%) brightness(0) drop-shadow(0 0 1.5px #f97316)',
         }}
       />
     </div>
