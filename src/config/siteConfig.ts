@@ -18,7 +18,7 @@ export const siteConfig = {
   tagline: 'Cybersecurity. Hardware. Open Source.',
   description:
     'Where cybersecurity research, hardware modifications, electronics repair, and open-source engineering come together.',
-  logoUrl: 'https://github.com/GH0ST3CH.png',
+  logoUrl: 'https://avatars.githubusercontent.com/u/261540092?v=4',
   shopUrl: 'https://makinggk.com/',
   githubUsername: 'GH0ST3CH',
   githubUrl: 'https://github.com/GH0ST3CH',
