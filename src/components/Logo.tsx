@@ -17,11 +17,11 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
         <img
           src={siteConfig.logoUrl}
           alt={`${siteConfig.brandName} logo`}
-          width={38}
-          height={38}
+          width={36}
+          height={36}
           onError={() => setImgFailed(true)}
           style={{
-            borderRadius: '10px',
+            borderRadius: '8px',
             border: '1px solid rgba(0, 212, 255, 0.35)',
             objectFit: 'cover',
             backgroundColor: '#0A0C10',
@@ -29,8 +29,8 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
         />
       ) : (
         <svg
-          width="38"
-          height="38"
+          width="36"
+          height="36"
           viewBox="0 0 64 64"
           fill="none"
           aria-hidden="true"
@@ -61,31 +61,13 @@ export const Logo: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
       {!compact && (
         <span
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            lineHeight: 1.15,
+            fontWeight: 700,
+            fontSize: '1.08rem',
+            letterSpacing: '-0.01em',
+            color: '#F8FAFC',
           }}
         >
-          <span
-            style={{
-              fontWeight: 700,
-              fontSize: '1.05rem',
-              letterSpacing: '-0.01em',
-              color: '#F8FAFC',
-            }}
-          >
-            Ghos<span style={{ color: '#00D4FF' }}>Tech</span>Repair
-          </span>
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.68rem',
-              color: '#64748B',
-              letterSpacing: '0.06em',
-            }}
-          >
-            SEC // HARDWARE // LAB
-          </span>
+          Ghos<span style={{ color: '#00D4FF' }}>Tech</span>Repair
         </span>
       )}
     </span>
