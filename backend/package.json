@@ -9,6 +9,6 @@
     "test": "node --test ../tests/backend.test.mjs"
   },
   "devDependencies": {
-    "wrangler": "3.99.0"
+    "wrangler": "4.171.0"
   }
 }
