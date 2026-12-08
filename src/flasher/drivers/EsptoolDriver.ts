@@ -2,13 +2,21 @@ import { ESPLoader, Transport } from 'esptool-js';
 import type { IEspLoaderTerminal } from 'esptool-js';
 import type { DeviceInfo, FirmwareFileEntry, FlasherLogger } from '../types';
 
-function parseFlashSizeToBytes(label: string): number | null {
-  const match = /^(\d+)\s*(KB|MB)$/i.exec(label.trim());
-  if (!match) return null;
-  const num = Number.parseInt(match[1], 10);
-  const unit = match[2].toUpperCase();
-  return unit === 'MB' ? num * 1024 * 1024 : num * 1024;
-}
+const JEDEC_FLASH_SIZES: Record<number, { label: string; bytes: number }> = {
+  0x12: { label: '256KB', bytes: 256 * 1024 },
+  0x13: { label: '512KB', bytes: 512 * 1024 },
+  0x14: { label: '1MB', bytes: 1024 * 1024 },
+  0x15: { label: '2MB', bytes: 2 * 1024 * 1024 },
+  0x16: { label: '4MB', bytes: 4 * 1024 * 1024 },
+  0x17: { label: '8MB', bytes: 8 * 1024 * 1024 },
+  0x18: { label: '16MB', bytes: 16 * 1024 * 1024 },
+  0x19: { label: '32MB', bytes: 32 * 1024 * 1024 },
+  0x1a: { label: '64MB', bytes: 64 * 1024 * 1024 },
+  0x1b: { label: '128MB', bytes: 128 * 1024 * 1024 },
+  0x20: { label: '64MB', bytes: 64 * 1024 * 1024 },
+  0x21: { label: '128MB', bytes: 128 * 1024 * 1024 },
+  0x39: { label: '32MB', bytes: 32 * 1024 * 1024 },
+};
 
 function uint8ToBinaryString(bytes: Uint8Array): string {
   const chunks: string[] = [];
@@ -25,7 +33,7 @@ export class EsptoolDriver {
   private loader: ESPLoader | null = null;
   private logger: FlasherLogger;
   private currentBaudRate = 115200;
-  private flashSizeLabel = '4MB';
+  private detectedFlashLabel: string | null = null;
 
   constructor(port: SerialPort, logger: FlasherLogger) {
     this.port = port;
@@ -63,32 +71,59 @@ export class EsptoolDriver {
     const chipName = await this.loader.main();
     this.logger.log('success', `Chip identified via bootloader: ${chipName}`);
 
-    let flashSizeLabel = '4MB (assumed)';
-    let flashSizeBytes: number | null = parseFlashSizeToBytes('4MB');
+    // Fix known esptool-js SPI_REG_BASE offset for ESP32-C5/C6/C61/H2 so readFlashId() reads real SPI flash
+    const chipObj = this.loader.chip as unknown as {
+      SPI_REG_BASE?: number;
+      getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
+    };
+    if (
+      /ESP32-(C5|C6|C61|H2)/i.test(chipName) &&
+      chipObj &&
+      chipObj.SPI_REG_BASE === 0x60002000
+    ) {
+      chipObj.SPI_REG_BASE = 0x60003000;
+    }
+
+    let flashSizeLabel = 'Not Detected';
+    let flashSizeBytes: number | null = null;
+    this.detectedFlashLabel = null;
+
     try {
-      const loaderWithDetect = this.loader as unknown as {
-        detectFlashSize?: () => Promise<string>;
+      const loaderInternal = this.loader as unknown as {
+        readFlashId?: () => Promise<number>;
       };
-      if (typeof loaderWithDetect.detectFlashSize === 'function') {
-        const detected = await loaderWithDetect.detectFlashSize();
-        if (detected) {
-          flashSizeLabel = detected;
-          flashSizeBytes = parseFlashSizeToBytes(detected) ?? flashSizeBytes;
-          this.flashSizeLabel = detected;
-          this.logger.log('info', `Flash memory detected: ${flashSizeLabel}`);
+      if (typeof loaderInternal.readFlashId === 'function') {
+        const rawFlashId = await loaderInternal.readFlashId();
+        if (rawFlashId && rawFlashId !== 0 && rawFlashId !== 0xffffff) {
+          const sizeId = (rawFlashId >> 16) & 0xff;
+          const match = JEDEC_FLASH_SIZES[sizeId];
+          if (match) {
+            flashSizeLabel = match.label;
+            flashSizeBytes = match.bytes;
+            this.detectedFlashLabel = match.label;
+            this.logger.log(
+              'info',
+              `Factual SPI Flash detected: ${match.label} (JEDEC ID: 0x${rawFlashId.toString(16)})`
+            );
+          } else {
+            flashSizeLabel = `Unknown (ID: 0x${rawFlashId.toString(16)})`;
+            this.logger.log(
+              'warn',
+              `Read JEDEC Flash ID 0x${rawFlashId.toString(16)}, but capacity code 0x${sizeId.toString(16)} is unrecognized.`
+            );
+          }
+        } else {
+          this.logger.log('warn', 'SPI Flash ID returned 0x0; flash size could not be detected.');
         }
       }
     } catch {
-      this.logger.log('warn', 'Could not auto-detect flash size; defaulting to 4MB boundary.');
+      this.logger.log('warn', 'Could not read SPI Flash ID from hardware.');
     }
 
     let chipRevision = 'Not reported';
     try {
-      const chip = this.loader.chip as unknown as {
-        getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
-      };
-      if (chip && typeof chip.getChipRevision === 'function') {
-        const rev = await chip.getChipRevision(this.loader);
+      if (chipObj && typeof chipObj.getChipRevision === 'function') {
+        const rev = await chipObj.getChipRevision(this.loader);
         if (rev !== undefined && rev !== null) {
           chipRevision = `v${rev}`;
         }
@@ -169,15 +204,9 @@ export class EsptoolDriver {
       address: f.offsetNum ?? 0,
     }));
 
-    const sizeToken = ['256KB', '512KB', '1MB', '2MB', '4MB', '8MB', '16MB'].includes(
-      this.flashSizeLabel
-    )
-      ? this.flashSizeLabel
-      : '4MB';
-
     await this.loader.writeFlash({
       fileArray,
-      flashSize: sizeToken,
+      flashSize: this.detectedFlashLabel || 'keep',
       flashMode: 'keep',
       flashFreq: 'keep',
       eraseAll: eraseBeforeFlash,
