@@ -355,8 +355,7 @@ export const WebFlasherPage: React.FC = () => {
     <section className="section" style={{ borderBottom: 'none' }}>
       <div className="container">
         <div className="section-header">
-          <div className="section-kicker">GTR // EMBEDDED TOOLING</div>
-          <h1 className="section-title">Browser Web Flasher</h1>
+          <h1 className="section-title">Web Flasher</h1>
           <p className="section-subtitle">
             Connect supported microcontrollers over USB-Serial to identify hardware, erase flash,
             and write firmware images directly from your browser.

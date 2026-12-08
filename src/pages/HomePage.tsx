@@ -30,7 +30,7 @@ const SERVICES_GRID = [
   },
   {
     icon: Smartphone,
-    title: 'Phone & Computer Repair',
+    title: 'Phone & Electronics Repair',
     description:
       'Diagnostics, screen and battery replacements, charging ports, and micro-soldering.',
   },
