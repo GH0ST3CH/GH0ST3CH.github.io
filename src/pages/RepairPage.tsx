@@ -5,17 +5,14 @@ import {
   ClipboardCopy,
   Mail,
   Send,
-  Upload,
   Wrench,
 } from 'lucide-react';
 import { siteConfig } from '../config/siteConfig';
 import { useRouter } from '../router/Router';
 import {
-  ALLOWED_IMAGE_MIMES,
   CONTACT_METHODS,
   DEVICE_CATEGORIES,
   DEVICE_CONDITIONS,
-  MAX_ATTACHMENT_BYTES,
   SERVICE_OPTIONS,
   validateRepairPayload,
 } from '../repair/repairValidator.mjs';
@@ -36,13 +33,9 @@ export const RepairPage: React.FC = () => {
   const [services, setServices] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [additionalInfo, setAdditionalInfo] = useState('');
-  const [attachment, setAttachment] = useState<File | null>(null);
-  const [attachmentError, setAttachmentError] = useState('');
   const [consent, setConsent] = useState(false);
 
-  // Honeypot field for automated bot filtering
   const [botTrap, setBotTrap] = useState('');
-
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [formattedSummary, setFormattedSummary] = useState('');
@@ -52,28 +45,6 @@ export const RepairPage: React.FC = () => {
     setServices((prev) =>
       prev.includes(service) ? prev.filter((s) => s !== service) : [...prev, service]
     );
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setAttachmentError('');
-    const file = e.target.files?.[0] || null;
-    if (!file) {
-      setAttachment(null);
-      return;
-    }
-    if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
-      setAttachmentError('Only JPEG, PNG, or WebP images are permitted.');
-      e.target.value = '';
-      setAttachment(null);
-      return;
-    }
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      setAttachmentError('Attachment exceeds the 4 MB maximum size.');
-      e.target.value = '';
-      setAttachment(null);
-      return;
-    }
-    setAttachment(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -107,9 +78,6 @@ export const RepairPage: React.FC = () => {
       setErrors(validation.errors);
       return;
     }
-    if (attachmentError) {
-      return;
-    }
 
     setErrors({});
 
@@ -136,9 +104,6 @@ export const RepairPage: React.FC = () => {
       description.trim(),
       '',
       additionalInfo.trim() ? `Additional Information:\n${additionalInfo.trim()}\n` : '',
-      attachment
-        ? `Note: Please attach your image ("${attachment.name}") directly to this email before sending.`
-        : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -163,14 +128,13 @@ export const RepairPage: React.FC = () => {
   };
 
   return (
-    <section className="section" style={{ borderBottom: 'none' }}>
+    <section className="section" style={{ borderBottom: 'none', padding: '2rem 0 3rem' }}>
       <div className="container" style={{ maxWidth: '880px' }}>
-        <div className="section-header">
-          <div className="section-kicker">GTR // SERVICE INTAKE</div>
+        <div className="section-header" style={{ marginBottom: '1.25rem' }}>
           <h1 className="section-title">Repair &amp; Hardware Modifications</h1>
           <p className="section-subtitle">
-            Complete the form below to generate a structured repair or hardware modification
-            request and open it directly in your email client.
+            Complete the form below to generate your repair request and open it in your email app.
+            You can attach photos of the device directly in the email before sending.
           </p>
         </div>
 
@@ -179,16 +143,10 @@ export const RepairPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <CheckCircle2 size={20} style={{ flexShrink: 0 }} />
               <strong>
-                Your email app should now open with your pre-filled request. Send the email to
-                complete your submission.
+                Your email app should now open with your pre-filled request. Attach any device
+                photos directly in the email and click Send.
               </strong>
             </div>
-            {attachment && (
-              <div style={{ fontSize: '0.88rem' }}>
-                Reminder: Attach <strong>{attachment.name}</strong> directly in your email client
-                before hitting send.
-              </div>
-            )}
             <div className="cta-row">
               <button
                 type="button"
@@ -203,7 +161,7 @@ export const RepairPage: React.FC = () => {
                 className="btn btn-secondary btn-sm"
               >
                 <Mail size={14} />
-                Open Email Client Again
+                Open Email App Again
               </a>
             </div>
           </div>
@@ -217,7 +175,6 @@ export const RepairPage: React.FC = () => {
         )}
 
         <form onSubmit={handleSubmit} noValidate className="card">
-          {/* Hidden Honeypot Field */}
           <div style={{ display: 'none' }} aria-hidden="true">
             <label htmlFor="website_url">Leave blank</label>
             <input
@@ -230,12 +187,11 @@ export const RepairPage: React.FC = () => {
             />
           </div>
 
-          {/* Customer Information */}
-          <h2 style={{ marginTop: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h2 style={{ marginTop: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Wrench size={18} color="#00d4ff" />
             1. Customer Information
           </h2>
-          <div className="form-grid" style={{ marginBottom: '1.75rem' }}>
+          <div className="form-grid" style={{ marginBottom: '1.5rem' }}>
             <div className="field">
               <label htmlFor="fullName">
                 Full Name<span className="required-star">*</span>
@@ -306,9 +262,8 @@ export const RepairPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Device Information */}
-          <h2 style={{ fontSize: '1.15rem', marginBottom: '0.85rem' }}>2. Device Information</h2>
-          <div className="form-grid" style={{ marginBottom: '1.75rem' }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>2. Device Information</h2>
+          <div className="form-grid" style={{ marginBottom: '1.5rem' }}>
             <div className="field">
               <label htmlFor="deviceCategory">
                 Device Category<span className="required-star">*</span>
@@ -388,8 +343,7 @@ export const RepairPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Services Requested */}
-          <h2 style={{ fontSize: '1.15rem', marginBottom: '0.85rem' }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>
             3. Service Requested<span className="required-star">*</span>
           </h2>
           <div className="checkbox-grid" style={{ marginBottom: '0.5rem' }}>
@@ -410,11 +364,10 @@ export const RepairPage: React.FC = () => {
             </div>
           )}
 
-          {/* Description & Attachment */}
-          <h2 style={{ fontSize: '1.15rem', marginTop: '1.5rem', marginBottom: '0.85rem' }}>
+          <h2 style={{ fontSize: '1.1rem', marginTop: '1.25rem', marginBottom: '0.75rem' }}>
             4. Request Description
           </h2>
-          <div className="form-grid" style={{ marginBottom: '1.5rem' }}>
+          <div className="form-grid" style={{ marginBottom: '1.25rem' }}>
             <div className="field field-full">
               <label htmlFor="description">
                 Problem or Modification Details<span className="required-star">*</span>
@@ -434,35 +387,6 @@ export const RepairPage: React.FC = () => {
             </div>
 
             <div className="field field-full">
-              <label htmlFor="attachment">
-                Optional Image Reference (JPEG, PNG, or WebP — max 4 MB; attach in email client)
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                  <Upload size={15} />
-                  <span>{attachment ? attachment.name : 'Choose Image'}</span>
-                  <input
-                    id="attachment"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    style={{ display: 'none' }}
-                    onChange={handleFileChange}
-                  />
-                </label>
-                {attachment && (
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => setAttachment(null)}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-              {attachmentError && <span className="field-error">{attachmentError}</span>}
-            </div>
-
-            <div className="field field-full">
               <label htmlFor="additionalInfo">Optional Additional Information</label>
               <input
                 id="additionalInfo"
@@ -479,8 +403,12 @@ export const RepairPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Consent */}
-          <div style={{ marginBottom: '1.5rem' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '1rem' }}>
+            <strong>Photos:</strong> If you have photos of device damage or hardware references,
+            please attach them directly in your email after clicking Submit Request.
+          </p>
+
+          <div style={{ marginBottom: '1.25rem' }}>
             <label
               style={{
                 display: 'flex',
