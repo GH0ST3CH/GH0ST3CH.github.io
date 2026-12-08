@@ -23,7 +23,6 @@ export const SERVICE_OPTIONS = [
   'Battery Replacement',
   'Charging Port Repair',
   'Software Troubleshooting',
-  'Computer Repair',
   'Hardware Upgrades',
   'Custom Hardware Modification',
   'Soldering and Electronics Repair',
