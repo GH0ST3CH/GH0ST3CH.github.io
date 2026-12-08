@@ -845,3 +845,7 @@ main {
 .prose li {
   color: var(--text-secondary);
 }
+
+.navbar-brand, .navbar-brand span {
+  color: #ffffff !important;
+}
