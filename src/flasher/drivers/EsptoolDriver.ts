@@ -74,6 +74,8 @@ export class EsptoolDriver {
     const chipObj = this.loader.chip as unknown as {
       SPI_REG_BASE?: number;
       getChipRevision?: (loader: ESPLoader) => Promise<number | string>;
+      readMac?: (loader: ESPLoader) => Promise<string>;
+      getChipFeatures?: (loader: ESPLoader) => Promise<string[]>;
     };
     if (
       /ESP32-(C5|C6|C61|H2)/i.test(chipName) &&
@@ -81,6 +83,35 @@ export class EsptoolDriver {
       chipObj.SPI_REG_BASE === 0x60002000
     ) {
       chipObj.SPI_REG_BASE = 0x60003000;
+    }
+
+    let macAddress = 'Unavailable';
+    try {
+      if (chipObj && typeof chipObj.readMac === 'function') {
+        const mac = await chipObj.readMac(this.loader);
+        if (mac) {
+          macAddress = mac.toUpperCase();
+          this.logger.log('info', `MAC Address: ${macAddress}`);
+        }
+      }
+    } catch {
+      macAddress = 'Unavailable';
+    }
+
+    let psramLabel = 'None / Not Reported';
+    try {
+      if (chipObj && typeof chipObj.getChipFeatures === 'function') {
+        const features = await chipObj.getChipFeatures(this.loader);
+        if (Array.isArray(features)) {
+          const psramFeat = features.find((f) => /psram/i.test(f));
+          if (psramFeat) {
+            psramLabel = psramFeat;
+            this.logger.log('info', `PSRAM detected: ${psramLabel}`);
+          }
+        }
+      }
+    } catch {
+      psramLabel = 'Unavailable';
     }
 
     let flashSizeLabel = 'Not Detected';
@@ -151,6 +182,8 @@ export class EsptoolDriver {
       family: 'espressif',
       chipModel: chipName,
       chipRevision,
+      macAddress,
+      psramLabel,
       flashSizeBytes,
       flashSizeLabel,
       bootloaderStatus: 'ROM Bootloader / Stub Active',
