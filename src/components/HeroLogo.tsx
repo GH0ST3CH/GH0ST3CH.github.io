@@ -6,10 +6,10 @@ interface HeroLogoProps {
 }
 
 /**
- * Renders a larger, transparent-background, dual-tone (warm amber + cool slate-silver)
+ * Renders a large, transparent-background, dual-tone (warm amber + cool slate-silver)
  * version of the brand logo that complements the website palette.
  */
-export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 132 }) => {
+export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 200 }) => {
   const [processedSrc, setProcessedSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,12 +51,8 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 132 }) => {
             }
           }
 
-          // Map foreground luminance to a dual-tone gradient:
-          // Deep slate-silver (#94A3B8) -> Warm Amber (#FB923C)
           const rawLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
           const t = isLightBg ? 1 - rawLum : rawLum;
-
-          // Blend between cool slate-silver (148, 163, 184) and warm amber (251, 146, 60)
           const mix = Math.min(1, Math.max(0, t * 1.15));
           data[i] = Math.round(148 + (251 - 148) * mix);
           data[i + 1] = Math.round(163 + (146 - 163) * mix);
@@ -84,11 +80,11 @@ export const HeroLogo: React.FC<HeroLogoProps> = ({ size = 132 }) => {
       <img
         src={processedSrc || siteConfig.logoUrl}
         alt={siteConfig.brandName}
-        width={size}
-        height={size}
         style={{
-          width: `clamp(${Math.round(size * 0.72)}px, 14vw, ${size}px)`,
-          height: `clamp(${Math.round(size * 0.72)}px, 14vw, ${size}px)`,
+          width: `${size}px`,
+          height: `${size}px`,
+          maxWidth: '55vw',
+          maxHeight: '55vw',
           objectFit: 'contain',
           background: 'transparent',
           border: 'none',
