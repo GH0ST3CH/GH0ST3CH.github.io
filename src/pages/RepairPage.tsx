@@ -188,7 +188,7 @@ export const RepairPage: React.FC = () => {
           </div>
 
           <h2 style={{ marginTop: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Wrench size={18} color="#00d4ff" />
+            <Wrench size={18} color="#fb923c" />
             1. Customer Information
           </h2>
           <div className="form-grid" style={{ marginBottom: '1.5rem' }}>
@@ -422,7 +422,7 @@ export const RepairPage: React.FC = () => {
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                style={{ marginTop: '0.25rem', accentColor: '#00d4ff' }}
+                style={{ marginTop: '0.25rem', accentColor: '#fb923c' }}
               />
               <span>
                 I acknowledge that I am submitting this repair or modification request voluntarily

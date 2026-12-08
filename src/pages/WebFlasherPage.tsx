@@ -404,7 +404,7 @@ export const WebFlasherPage: React.FC = () => {
                 }}
               >
                 <h2 style={{ margin: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Cpu size={18} color="#00d4ff" />
+                  <Cpu size={18} color="#fb923c" />
                   1. Device Connection
                 </h2>
                 <span
@@ -527,7 +527,7 @@ export const WebFlasherPage: React.FC = () => {
                 }}
               >
                 <h2 style={{ margin: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <HardDriveUpload size={18} color="#00d4ff" />
+                  <HardDriveUpload size={18} color="#fb923c" />
                   2. Firmware Images &amp; Offsets
                 </h2>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -676,7 +676,7 @@ export const WebFlasherPage: React.FC = () => {
                   checked={eraseBeforeFlash}
                   disabled={isBusy}
                   onChange={(e) => setEraseBeforeFlash(e.target.checked)}
-                  style={{ marginTop: '0.25rem', accentColor: '#00d4ff' }}
+                  style={{ marginTop: '0.25rem', accentColor: '#fb923c' }}
                 />
                 <span>
                   <strong>Erase Before Flash (Recommended)</strong>
@@ -760,7 +760,7 @@ export const WebFlasherPage: React.FC = () => {
           <div className="terminal-panel">
             <div className="terminal-toolbar">
               <div className="terminal-title">
-                <TerminalIcon size={15} color="#00d4ff" />
+                <TerminalIcon size={15} color="#fb923c" />
                 <span>LIVE BOOTLOADER &amp; FLASHER OUTPUT</span>
               </div>
               <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
@@ -778,7 +778,7 @@ export const WebFlasherPage: React.FC = () => {
                     type="checkbox"
                     checked={autoScroll}
                     onChange={(e) => setAutoScroll(e.target.checked)}
-                    style={{ accentColor: '#00d4ff' }}
+                    style={{ accentColor: '#fb923c' }}
                   />
                   Auto-scroll
                 </label>
