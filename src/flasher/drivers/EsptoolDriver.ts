@@ -207,7 +207,14 @@ export class EsptoolDriver {
       'info',
       `Reading ${sizeBytes} bytes from flash starting at 0x${startAddress.toString(16)}...`
     );
-    const data = await this.loader.readFlash(
+    const loaderRead = this.loader as unknown as {
+      readFlash: (
+        addr: number,
+        size: number,
+        onPacketReceived?: (packet: Uint8Array, progress: number, totalSize: number) => void
+      ) => Promise<Uint8Array>;
+    };
+    const data = await loaderRead.readFlash(
       startAddress,
       sizeBytes,
       (_packet: Uint8Array, progress: number, totalSize: number) => {
