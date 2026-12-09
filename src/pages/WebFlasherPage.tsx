@@ -224,9 +224,16 @@ export const WebFlasherPage: React.FC = () => {
       }
 
       if (formattedMac) {
+        const detectedModel = result.arch
+          ? `Realtek ${result.arch} (AmebaD / BW16)`
+          : 'Realtek RTL8720DN (AmebaD / BW16)';
         setDevice((prev) => ({
           ...prev,
+          family: 'realtek-amebad',
+          chipModel: detectedModel,
+          chipRevision: 'AmebaD',
           macAddress: formattedMac as string,
+          bootloaderStatus: 'Normal Boot (AT / Serial)',
           portLabel: result.portLabel,
         }));
         appendLog('success', `Normal-Boot MAC detected: ${formattedMac}`);
@@ -674,7 +681,11 @@ export const WebFlasherPage: React.FC = () => {
                 )}
                 <div className="info-item">
                   <div className="info-label">MAC Address</div>
-                  <div className="info-value">{device.macAddress}</div>
+                  <div className="info-value">
+                    {platformHint === 'realtek-amebad' && device.macAddress === '—'
+                      ? 'Run "Read MAC (Normal Boot)"'
+                      : device.macAddress}
+                  </div>
                 </div>
                 {platformHint !== 'realtek-amebad' && (
                   <div className="info-item">
