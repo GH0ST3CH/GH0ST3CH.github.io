@@ -255,18 +255,63 @@ export class EsptoolDriver {
         onPacketReceived?: (packet: Uint8Array, progress: number, totalSize: number) => void
       ) => Promise<Uint8Array>;
     };
-    const data = await loaderRead.readFlash(
-      startAddress,
-      sizeBytes,
-      (_packet: Uint8Array, progress: number, totalSize: number) => {
-        onProgress?.(progress, totalSize);
+
+    // Read in 64 KB chunks with per-chunk retry to prevent esptool-js from
+    // stalling or desyncing on the final SLIP frame during multi-MB reads.
+    const CHUNK_SIZE = 0x10000;
+    const MAX_RETRIES = 3;
+    const result = new Uint8Array(sizeBytes);
+    let offset = 0;
+
+    while (offset < sizeBytes) {
+      const chunkSize = Math.min(CHUNK_SIZE, sizeBytes - offset);
+      const chunkAddress = startAddress + offset;
+      let chunkData: Uint8Array | null = null;
+
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          const read = await loaderRead.readFlash(
+            chunkAddress,
+            chunkSize,
+            (_packet: Uint8Array, progress: number) => {
+              onProgress?.(Math.min(offset + progress, sizeBytes), sizeBytes);
+            }
+          );
+          if (read.length !== chunkSize) {
+            throw new Error(
+              `Short read at 0x${chunkAddress.toString(16)}: got ${read.length} of ${chunkSize} bytes`
+            );
+          }
+          chunkData = read;
+          break;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (attempt < MAX_RETRIES) {
+            this.logger.log(
+              'warn',
+              `Read chunk at 0x${chunkAddress.toString(16)} failed (${msg}). Retrying (${attempt}/${MAX_RETRIES})...`
+            );
+            await new Promise((resolve) => setTimeout(resolve, 150));
+          } else {
+            throw err;
+          }
+        }
       }
-    );
+
+      if (!chunkData) {
+        throw new Error(`Failed to read chunk at 0x${chunkAddress.toString(16)}.`);
+      }
+
+      result.set(chunkData, offset);
+      offset += chunkSize;
+      onProgress?.(offset, sizeBytes);
+    }
+
     this.logger.log(
       'success',
-      `Extracted ${data.length} bytes from flash (MD5 verified by stub).`
+      `Extracted ${result.length} bytes from flash (MD5 verified by stub).`
     );
-    return data;
+    return result;
   }
 
   async flashFiles(
