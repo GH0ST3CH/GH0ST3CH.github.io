@@ -3,6 +3,11 @@ export const AMEBAD_ENQ = 0x05;
 export const AMEBAD_ACK = 0x06;
 export const AMEBAD_SOH_1K = 0x02;
 export const AMEBAD_PING = 0x07;
+export const AMEBAD_CMD_RESET = 0x04;
+export const AMEBAD_CMD_ERASE = 0x17;
+export const AMEBAD_CMD_FLASH_MODE = 0x26;
+export const AMEBAD_FLASH_SECTOR_SIZE = 4096;
+export const AMEBAD_DEFAULT_FLASH_SIZE = 0x200000;
 export const AMEBAD_BLOCK_SIZE = 1024;
 
 export const AMEBAD_BAUD_CODES = {
@@ -51,6 +56,21 @@ export function detectAmebaDNakStream(bytes) {
     }
   }
   return nakCount >= 2;
+}
+
+
+export function buildAmebaDEraseCommand(flashOffset, sizeBytes) {
+  const rawOffset = Number(flashOffset) >>> 0;
+  const normalizedOffset = rawOffset >= 0x08000000 ? rawOffset - 0x08000000 : rawOffset;
+  const sectors = Math.max(1, Math.ceil(Number(sizeBytes) / AMEBAD_FLASH_SECTOR_SIZE));
+  const frame = new Uint8Array(6);
+  frame[0] = AMEBAD_CMD_ERASE;
+  frame[1] = normalizedOffset & 0xff;
+  frame[2] = (normalizedOffset >> 8) & 0xff;
+  frame[3] = (normalizedOffset >> 16) & 0xff;
+  frame[4] = sectors & 0xff;
+  frame[5] = (sectors >> 8) & 0xff;
+  return frame;
 }
 
 export function buildBaudNegotiationFrame(baudRate) {
@@ -184,6 +204,67 @@ export class AmebaDSerialAdapter {
         onProgress(written, totalBytes);
       }
     }
+  }
+
+  async initFlashloader(flashloaderData, onUploadProgress) {
+    this.logger.log('info', 'Uploading AmebaD flashloader to SRAM (0x00082000)...');
+    await this.sendImageBlocks(flashloaderData, 0x00082000, onUploadProgress);
+
+    this.logger.log('info', 'Starting AmebaD SRAM flashloader (CMD_RESET 0x04)...');
+    await this.writeBytes(new Uint8Array([AMEBAD_CMD_RESET]));
+    const resetSync = await this.readBytesWithTimeout(2000, 1);
+    if (resetSync.length === 0) {
+      throw new Error('AmebaD SRAM flashloader did not respond after CMD_RESET (0x04).');
+    }
+
+    this.logger.log('info', 'Initializing SPI flash controller (CMD_FLASH_MODE 0x26)...');
+    await this.writeBytes(new Uint8Array([AMEBAD_CMD_FLASH_MODE, 0x01, 0x01, 0x00]));
+    const modeAck = await this.readBytesWithTimeout(2000, 1);
+    if (modeAck.length === 0 || (modeAck[0] !== AMEBAD_ACK && modeAck[0] !== AMEBAD_NAK)) {
+      throw new Error('AmebaD flash controller initialization (0x26) was not acknowledged.');
+    }
+  }
+
+  async eraseFlashRange(
+    flashloaderData,
+    startOffset = 0,
+    totalSizeBytes = AMEBAD_DEFAULT_FLASH_SIZE,
+    onProgress
+  ) {
+    if (onProgress) onProgress(5, 'Uploading AmebaD flashloader...');
+    await this.initFlashloader(flashloaderData, (written, total) => {
+      if (onProgress && total > 0) {
+        const pct = 5 + Math.round((written / total) * 20);
+        onProgress(pct, 'Uploading AmebaD flashloader...');
+      }
+    });
+
+    const chunkBytes = 64 * AMEBAD_FLASH_SECTOR_SIZE; // 256 KB per erase command
+    const totalChunks = Math.ceil(totalSizeBytes / chunkBytes);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const offset = startOffset + i * chunkBytes;
+      const size = Math.min(chunkBytes, totalSizeBytes - i * chunkBytes);
+      const cmd = buildAmebaDEraseCommand(offset, size);
+
+      await this.writeBytes(cmd);
+      const ack = await this.readBytesWithTimeout(8000, 1);
+      if (ack.length === 0 || (ack[0] !== AMEBAD_ACK && ack[0] !== AMEBAD_NAK)) {
+        throw new Error(
+          `AmebaD erase failed at offset 0x${offset.toString(16)} (no ACK received).`
+        );
+      }
+
+      const pct = 25 + Math.round(((i + 1) / totalChunks) * 75);
+      const status = `Erasing BW16 flash (${Math.min(100, pct)}%)...`;
+      if (onProgress) onProgress(Math.min(100, pct), status);
+    }
+
+    this.logger.log(
+      'success',
+      `BW16 full flash erase complete (${Math.round(totalSizeBytes / 1024)} KB wiped).`
+    );
+    if (onProgress) onProgress(100, 'Full flash erase complete');
   }
 }
 
