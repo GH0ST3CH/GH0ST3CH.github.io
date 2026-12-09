@@ -1,5 +1,5 @@
 import { ESPLoader, Transport } from 'esptool-js';
-import type { IEspLoaderTerminal } from 'esptool-js';
+import type { FlashOptions, IEspLoaderTerminal } from 'esptool-js';
 import type { DeviceInfo, FirmwareFileEntry, FlasherLogger } from '../types';
 
 const JEDEC_FLASH_SIZES: Record<number, { label: string; bytes: number }> = {
@@ -17,15 +17,6 @@ const JEDEC_FLASH_SIZES: Record<number, { label: string; bytes: number }> = {
   0x21: { label: '128MB', bytes: 128 * 1024 * 1024 },
   0x39: { label: '32MB', bytes: 32 * 1024 * 1024 },
 };
-
-function uint8ToBinaryString(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + step)));
-  }
-  return chunks.join('');
-}
 
 export class EsptoolDriver {
   private port: SerialPort;
@@ -57,7 +48,7 @@ export class EsptoolDriver {
 
   async connect(initialBaudRate = 115200): Promise<DeviceInfo> {
     this.currentBaudRate = initialBaudRate;
-    this.transport = new Transport(this.port, true);
+    this.transport = new Transport(this.port, false);
 
     this.loader = new ESPLoader({
       transport: this.transport,
@@ -322,15 +313,15 @@ export class EsptoolDriver {
     if (!this.loader) throw new Error('Device not connected.');
 
     const fileArray = files.map((f) => ({
-      data: uint8ToBinaryString(f.data),
+      data: f.data,
       address: f.offsetNum ?? 0,
     }));
 
     await this.loader.writeFlash({
       fileArray,
-      flashSize: this.detectedFlashLabel || 'keep',
-      flashMode: 'keep',
-      flashFreq: 'keep',
+      flashSize: (this.detectedFlashLabel || 'keep') as FlashOptions['flashSize'],
+      flashMode: 'keep' as FlashOptions['flashMode'],
+      flashFreq: 'keep' as FlashOptions['flashFreq'],
       eraseAll: eraseBeforeFlash,
       compress: true,
       reportProgress: (fileIndex: number, written: number, total: number) => {
