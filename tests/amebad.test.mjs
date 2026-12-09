@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AMEBAD_ACK,
+  AMEBAD_CMD_ERASE,
   AMEBAD_ENQ,
   AMEBAD_NAK,
   AMEBAD_SOH_1K,
   AmebaDSerialAdapter,
   buildAmebaDBlock,
+  buildAmebaDEraseCommand,
   buildBaudNegotiationFrame,
   detectAmebaDNakStream,
   normalizeMacAddress,
@@ -111,4 +113,14 @@ test('parseAmebaNormalBootOutput extracts Wi-Fi and BLE MACs from boot banner an
   const parsedAtw = parseAmebaNormalBootOutput(atwResp);
   assert.equal(parsedAtw.wifiMac, '11:22:33:44:55:68');
   assert.equal(normalizeMacAddress('aabbccddeeff'), 'AA:BB:CC:DD:EE:FF');
+});
+
+test('buildAmebaDEraseCommand encodes 24-bit flash offset and 4KB sector count', () => {
+  // 0x08000000 -> flash offset 0x000000, 2 MB (0x200000) -> 512 sectors (0x0200)
+  const full = buildAmebaDEraseCommand(0x08000000, 0x200000);
+  assert.deepEqual(Array.from(full), [AMEBAD_CMD_ERASE, 0x00, 0x00, 0x00, 0x00, 0x02]);
+
+  // 0x08106000 (OTA2) -> flash offset 0x106000, 4 KB -> 1 sector
+  const ota2 = buildAmebaDEraseCommand(0x08106000, 4096);
+  assert.deepEqual(Array.from(ota2), [AMEBAD_CMD_ERASE, 0x00, 0x60, 0x10, 0x01, 0x00]);
 });
