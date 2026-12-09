@@ -1,4 +1,5 @@
 import React from 'react';
+import { DollarSign } from 'lucide-react';
 import { siteConfig } from '../config/siteConfig';
 import { useRouter } from '../router/Router';
 
@@ -11,6 +12,16 @@ export const Footer: React.FC = () => {
         <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
           {siteConfig.brandName} ({siteConfig.abbreviation})
         </div>
+
+        <a
+          href={siteConfig.cashAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-secondary btn-sm footer-donate-btn"
+        >
+          <DollarSign size={14} />
+          Donate via Cash App ($GH0ST3CH) — Support Open-Source Development
+        </a>
 
         <div className="footer-links">
           <a
