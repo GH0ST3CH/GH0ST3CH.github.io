@@ -11,14 +11,18 @@ interface Obstacle {
   wingPhase: number;
 }
 
-const CANVAS_W = 680;
-const CANVAS_H = 240;
-const GROUND_Y = 198;
 const GRAVITY = 0.62;
 const JUMP_VELOCITY = -11.8;
-const PLAYER_X = 64;
+const PLAYER_X = 48;
 const PLAYER_W = 54;
 const PLAYER_H = 46;
+
+function getViewportCanvasSize() {
+  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+    return { width: 390, height: 250 };
+  }
+  return { width: 680, height: 240 };
+}
 
 function playJumpSound(ctx: AudioContext | null) {
   if (!ctx) return;
@@ -182,6 +186,7 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
   const spriteRef = useRef<HTMLImageElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
+  const [canvasSize, setCanvasSize] = useState(getViewportCanvasSize);
   const [muted, setMuted] = useState<boolean>(false);
   const mutedRef = useRef<boolean>(false);
   mutedRef.current = muted;
@@ -200,9 +205,13 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
     return { status: 'ready', score: 0, highScore: saved };
   });
 
+  const initialGroundY = canvasSize.height - 42;
   const gameRef = useRef({
     status: 'ready' as 'ready' | 'playing' | 'gameover',
-    playerY: GROUND_Y - PLAYER_H,
+    canvasW: canvasSize.width,
+    canvasH: canvasSize.height,
+    groundY: initialGroundY,
+    playerY: initialGroundY - PLAYER_H,
     playerVy: 0,
     isGrounded: true,
     speed: 5.4,
@@ -214,6 +223,24 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
     groundOffset: 0,
     bgOffset: 0,
   });
+
+  useEffect(() => {
+    const handleResize = () => {
+      const next = getViewportCanvasSize();
+      setCanvasSize((prev) =>
+        prev.width === next.width && prev.height === next.height ? prev : next
+      );
+      const g = gameRef.current;
+      g.canvasW = next.width;
+      g.canvasH = next.height;
+      g.groundY = next.height - 42;
+      if (g.isGrounded) {
+        g.playerY = g.groundY - PLAYER_H;
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const getAudioCtx = (): AudioContext | null => {
     if (mutedRef.current || typeof window === 'undefined') return null;
@@ -236,7 +263,7 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
       g.speed = 5.4;
       g.obstacles = [];
       g.nextSpawnIn = 40;
-      g.playerY = GROUND_Y - PLAYER_H;
+      g.playerY = g.groundY - PLAYER_H;
       g.playerVy = JUMP_VELOCITY;
       g.isGrounded = false;
       playJumpSound(getAudioCtx());
@@ -250,7 +277,7 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
       g.speed = 5.4;
       g.obstacles = [];
       g.nextSpawnIn = 40;
-      g.playerY = GROUND_Y - PLAYER_H;
+      g.playerY = g.groundY - PLAYER_H;
       g.playerVy = 0;
       g.isGrounded = true;
       setUiState({ status: 'playing', score: 0, highScore: g.highScore });
@@ -292,18 +319,21 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
 
     const renderScene = () => {
       const g = gameRef.current;
+      const cw = g.canvasW;
+      const ch = g.canvasH;
+      const gy = g.groundY;
       g.frame += 1;
 
       if (g.status === 'playing') {
         g.speed = Math.min(11.5, 5.4 + g.score * 0.0025);
         g.groundOffset = (g.groundOffset + g.speed) % 40;
-        g.bgOffset = (g.bgOffset + g.speed * 0.25) % CANVAS_W;
+        g.bgOffset = (g.bgOffset + g.speed * 0.25) % cw;
 
         // Player physics
         g.playerVy += GRAVITY;
         g.playerY += g.playerVy;
-        if (g.playerY >= GROUND_Y - PLAYER_H) {
-          g.playerY = GROUND_Y - PLAYER_H;
+        if (g.playerY >= gy - PLAYER_H) {
+          g.playerY = gy - PLAYER_H;
           g.playerVy = 0;
           g.isGrounded = true;
         }
@@ -316,8 +346,8 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
             const highBat = Math.random() < 0.45;
             g.obstacles.push({
               kind: 'bat',
-              x: CANVAS_W + 20,
-              y: highBat ? GROUND_Y - 76 : GROUND_Y - 48,
+              x: cw + 20,
+              y: highBat ? gy - 76 : gy - 48,
               width: 34,
               height: 24,
               variant: Math.floor(Math.random() * 4),
@@ -327,8 +357,8 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
             const wide = g.score > 220 && Math.random() < 0.3;
             g.obstacles.push({
               kind: 'cereal',
-              x: CANVAS_W + 20,
-              y: GROUND_Y - 26,
+              x: cw + 20,
+              y: gy - 26,
               width: wide ? 44 : 32,
               height: 26,
               variant: Math.floor(Math.random() * 4),
@@ -394,17 +424,17 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
       }
 
       // --- Draw Twilight Town / Doopliss Sky ---
-      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      const sky = ctx.createLinearGradient(0, 0, 0, gy);
       sky.addColorStop(0, '#160b2b');
       sky.addColorStop(0.5, '#34195e');
       sky.addColorStop(1, '#6d2d73');
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+      ctx.fillRect(0, 0, cw, gy);
 
       // Twinkling stars
       ctx.fillStyle = '#fde68a';
       for (let s = 0; s < 18; s++) {
-        const sx = ((s * 97 + 23) % (CANVAS_W - 20)) + 10;
+        const sx = ((s * 97 + 23) % (cw - 20)) + 10;
         const sy = ((s * 53 + 11) % 100) + 12;
         const alpha = 0.35 + 0.5 * Math.abs(Math.sin(g.frame * 0.03 + s));
         ctx.globalAlpha = alpha;
@@ -413,71 +443,72 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
       ctx.globalAlpha = 1;
 
       // Glowing Twilight Moon
+      const moonX = cw - 85;
       ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
       ctx.beginPath();
-      ctx.arc(575, 56, 36, 0, Math.PI * 2);
+      ctx.arc(moonX, 56, 36, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(575, 56, 22, 0, Math.PI * 2);
+      ctx.arc(moonX, 56, 22, 0, Math.PI * 2);
       ctx.fill();
 
       // Parallax Twilight Town crooked rooftops, pines & Creepy Steeple silhouettes
       ctx.fillStyle = '#24113f';
       for (let rep = 0; rep < 2; rep++) {
-        const bx = rep * CANVAS_W - g.bgOffset;
+        const bx = rep * cw - g.bgOffset;
         // Crooked steeple
         ctx.beginPath();
-        ctx.moveTo(bx + 110, GROUND_Y);
-        ctx.lineTo(bx + 122, GROUND_Y - 78);
-        ctx.lineTo(bx + 135, GROUND_Y - 102);
-        ctx.lineTo(bx + 148, GROUND_Y - 78);
-        ctx.lineTo(bx + 160, GROUND_Y);
+        ctx.moveTo(bx + 90, gy);
+        ctx.lineTo(bx + 102, gy - 78);
+        ctx.lineTo(bx + 115, gy - 102);
+        ctx.lineTo(bx + 128, gy - 78);
+        ctx.lineTo(bx + 140, gy);
         ctx.closePath();
         ctx.fill();
 
         // Twilight Town crooked houses
-        ctx.fillRect(bx + 230, GROUND_Y - 46, 52, 46);
+        ctx.fillRect(bx + 200, gy - 46, 52, 46);
         ctx.beginPath();
-        ctx.moveTo(bx + 222, GROUND_Y - 46);
-        ctx.lineTo(bx + 258, GROUND_Y - 72);
-        ctx.lineTo(bx + 288, GROUND_Y - 46);
+        ctx.moveTo(bx + 192, gy - 46);
+        ctx.lineTo(bx + 228, gy - 72);
+        ctx.lineTo(bx + 258, gy - 46);
         ctx.fill();
 
-        ctx.fillRect(bx + 410, GROUND_Y - 38, 46, 38);
+        ctx.fillRect(bx + 360, gy - 38, 46, 38);
         ctx.beginPath();
-        ctx.moveTo(bx + 404, GROUND_Y - 38);
-        ctx.lineTo(bx + 432, GROUND_Y - 62);
-        ctx.lineTo(bx + 462, GROUND_Y - 38);
+        ctx.moveTo(bx + 354, gy - 38);
+        ctx.lineTo(bx + 382, gy - 62);
+        ctx.lineTo(bx + 412, gy - 38);
         ctx.fill();
 
         // Twisted pines
-        for (const px of [40, 330, 520, 610]) {
+        for (const px of [35, 300, 480, 580]) {
           ctx.beginPath();
-          ctx.moveTo(bx + px, GROUND_Y - 48);
-          ctx.lineTo(bx + px - 16, GROUND_Y);
-          ctx.lineTo(bx + px + 16, GROUND_Y);
+          ctx.moveTo(bx + px, gy - 48);
+          ctx.lineTo(bx + px - 16, gy);
+          ctx.lineTo(bx + px + 16, gy);
           ctx.closePath();
           ctx.fill();
         }
 
         // Glowing warm cottage windows
         ctx.fillStyle = '#fb923c';
-        ctx.fillRect(bx + 244, GROUND_Y - 32, 8, 10);
-        ctx.fillRect(bx + 260, GROUND_Y - 32, 8, 10);
-        ctx.fillRect(bx + 424, GROUND_Y - 26, 8, 9);
+        ctx.fillRect(bx + 214, gy - 32, 8, 10);
+        ctx.fillRect(bx + 230, gy - 32, 8, 10);
+        ctx.fillRect(bx + 374, gy - 26, 8, 9);
         ctx.fillStyle = '#24113f';
       }
 
       // Ground & Twilight Turf
       ctx.fillStyle = '#1b0e30';
-      ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+      ctx.fillRect(0, gy, cw, ch - gy);
       ctx.fillStyle = '#7c3aed';
-      ctx.fillRect(0, GROUND_Y, CANVAS_W, 5);
+      ctx.fillRect(0, gy, cw, 5);
       ctx.fillStyle = '#a78bfa';
-      for (let gx = -g.groundOffset; gx < CANVAS_W; gx += 40) {
-        ctx.fillRect(gx, GROUND_Y + 12, 16, 3);
-        ctx.fillRect(gx + 22, GROUND_Y + 22, 10, 2);
+      for (let gx = -g.groundOffset; gx < cw; gx += 40) {
+        ctx.fillRect(gx, gy + 12, 16, 3);
+        ctx.fillRect(gx + 22, gy + 22, 10, 2);
       }
 
       // Obstacles
@@ -507,34 +538,34 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
       ctx.fillStyle = '#e9d5ff';
       ctx.fillText(
         `HI ${String(g.highScore).padStart(5, '0')}   ${String(g.score).padStart(5, '0')}`,
-        CANVAS_W - 16,
+        cw - 14,
         24
       );
 
       // Overlays
       if (g.status === 'ready') {
         ctx.fillStyle = 'rgba(15, 10, 28, 0.52)';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.fillRect(0, 0, cw, ch);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 18px monospace';
-        ctx.fillText("GH0ST3CH's Bordem Game", CANVAS_W / 2, CANVAS_H / 2 - 14);
+        ctx.font = cw < 500 ? 'bold 16px monospace' : 'bold 18px monospace';
+        ctx.fillText("GH0ST3CH's Bordem Game", cw / 2, ch / 2 - 14);
         ctx.fillStyle = '#f3e8ff';
-        ctx.font = '13px monospace';
-        ctx.fillText('Press Spacebar or Tap / Click to Start', CANVAS_W / 2, CANVAS_H / 2 + 14);
+        ctx.font = cw < 500 ? '12px monospace' : '13px monospace';
+        ctx.fillText('Tap / Click or Press Spacebar to Start', cw / 2, ch / 2 + 14);
       } else if (g.status === 'gameover') {
         ctx.fillStyle = 'rgba(15, 10, 28, 0.6)';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.fillRect(0, 0, cw, ch);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fca5a5';
         ctx.font = 'bold 20px monospace';
-        ctx.fillText('GAME OVER', CANVAS_W / 2, CANVAS_H / 2 - 16);
+        ctx.fillText('GAME OVER', cw / 2, ch / 2 - 16);
         ctx.fillStyle = '#fde68a';
-        ctx.font = '13px monospace';
+        ctx.font = cw < 500 ? '12px monospace' : '13px monospace';
         ctx.fillText(
-          `Score: ${g.score} — Tap / Click or Press Spacebar to Retry`,
-          CANVAS_W / 2,
-          CANVAS_H / 2 + 14
+          `Score: ${g.score} — Tap or Spacebar to Retry`,
+          cw / 2,
+          ch / 2 + 14
         );
       }
 
@@ -549,7 +580,7 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
     <div
       style={{
         marginTop: '1rem',
-        padding: '0.9rem',
+        padding: canvasSize.width < 500 ? '0.6rem' : '0.9rem',
         borderRadius: '10px',
         background: 'rgba(22, 11, 43, 0.92)',
         border: '1px solid rgba(167, 139, 250, 0.35)',
@@ -582,13 +613,14 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => {
-              gameRef.current.status = 'ready';
-              gameRef.current.obstacles = [];
-              gameRef.current.score = 0;
-              gameRef.current.playerY = GROUND_Y - PLAYER_H;
-              gameRef.current.playerVy = 0;
-              gameRef.current.isGrounded = true;
-              setUiState({ status: 'ready', score: 0, highScore: gameRef.current.highScore });
+              const g = gameRef.current;
+              g.status = 'ready';
+              g.obstacles = [];
+              g.score = 0;
+              g.playerY = g.groundY - PLAYER_H;
+              g.playerVy = 0;
+              g.isGrounded = true;
+              setUiState({ status: 'ready', score: 0, highScore: g.highScore });
             }}
           >
             <RotateCcw size={14} />
@@ -604,8 +636,8 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
 
       <canvas
         ref={canvasRef}
-        width={CANVAS_W}
-        height={CANVAS_H}
+        width={canvasSize.width}
+        height={canvasSize.height}
         onPointerDown={(e) => {
           e.preventDefault();
           triggerJumpOrRestart();
