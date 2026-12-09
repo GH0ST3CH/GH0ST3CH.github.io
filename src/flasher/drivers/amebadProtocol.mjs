@@ -292,9 +292,6 @@ export class AmebaDSerialAdapter {
       }
     }
 
-    // Send EOT (0x04) to finish XMODEM transfer cleanly
-    await this.writeBytes(new Uint8Array([AMEBAD_CMD_RESET]));
-    await this.waitForAck(1500);
   }
 
   async initFlashloader(flashloaderData, onUploadProgress) {
@@ -339,10 +336,13 @@ export class AmebaDSerialAdapter {
       const cmd = buildAmebaDEraseCommand(offset, size);
 
       await this.writeBytes(cmd);
-      const ack = await this.readBytesWithTimeout(8000, 1);
+      const ack = await this.readBytesWithTimeout(20000, 1);
       if (ack.length === 0 || (!ack.includes(AMEBAD_ACK) && !ack.includes(AMEBAD_NAK))) {
+        const hex = ack.length
+          ? Array.from(ack).slice(0, 8).map((b) => `0x${b.toString(16).padStart(2, '0')}`).join(' ')
+          : 'none';
         throw new Error(
-          `AmebaD erase failed at offset 0x${offset.toString(16)} (no ACK received).`
+          `AmebaD erase failed at offset 0x${offset.toString(16)} (no ACK received, rx: ${hex}).`
         );
       }
 
