@@ -105,6 +105,7 @@ test('parseAmebaNormalBootOutput extracts Wi-Fi and BLE MACs from boot banner an
   const parsed = parseAmebaNormalBootOutput(banner);
   assert.equal(parsed.wifiMac, '00:E0:4C:87:00:00');
   assert.equal(parsed.bleMac, '94:C9:60:B7:1F:CB');
+  assert.equal(parsed.arch, 'RTL8720DX');
 
   const atwResp = '# ATW? STA,,1,OPEN,,11:22:33:44:55:68,192.168.1.80,192.168.1.1\r\n[ATW?] OK';
   const parsedAtw = parseAmebaNormalBootOutput(atwResp);
