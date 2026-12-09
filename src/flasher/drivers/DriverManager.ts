@@ -1,5 +1,5 @@
 import { EsptoolDriver } from './EsptoolDriver';
-import { AmebaDSerialAdapter, parseAmebaNormalBootOutput } from './amebadProtocol.mjs';
+import { AMEBAD_DEFAULT_FLASH_SIZE, AmebaDSerialAdapter, parseAmebaNormalBootOutput } from './amebadProtocol.mjs';
 import type {
   ChipFamily,
   DeviceInfo,
@@ -149,13 +149,28 @@ export class DriverManager {
     throw new Error('Baud rate change not supported for current device.');
   }
 
-  async eraseAll(onProgress?: (percent: number, status: string) => void): Promise<void> {
+  async eraseAll(
+    onProgress?: (percent: number, status: string) => void,
+    files?: FirmwareFileEntry[]
+  ): Promise<void> {
     if (this.activeFamily === 'espressif' && this.espDriver) {
       return this.espDriver.eraseAll(onProgress);
     }
-    throw new Error(
-      'Full chip erase over Web Serial is currently supported only on Espressif targets via esptool-js. For BW16, use Realtek AmebaD Image Tool.'
-    );
+    if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
+      const flashloader = files?.find((f) => f.role === 'flashloader');
+      if (!flashloader) {
+        throw new Error(
+          'BW16 Full Erase requires imgtool_flashloader_amebad.bin (marked as Flashloader) loaded in Section 2.'
+        );
+      }
+      return this.amebaDriver.eraseFlashRange(
+        flashloader.data,
+        0,
+        AMEBAD_DEFAULT_FLASH_SIZE,
+        onProgress
+      );
+    }
+    throw new Error('Full chip erase is not supported for the current target.');
   }
 
   async readFlash(
@@ -187,12 +202,20 @@ export class DriverManager {
           'Realtek BW16 / AmebaD requires imgtool_flashloader_amebad.bin (marked as Flashloader) before writing flash images.'
         );
       }
-      this.logger.log('info', `Uploading AmebaD flashloader (${flashloader.fileName})...`);
-      await this.amebaDriver.sendImageBlocks(
-        flashloader.data,
-        0x00082000,
-        (w: number, t: number) => onProgress(0, w, t)
-      );
+      if (eraseBeforeFlash) {
+        this.logger.log('info', 'Running full BW16 flash erase (2 MB) before writing...');
+        await this.amebaDriver.eraseFlashRange(
+          flashloader.data,
+          0,
+          AMEBAD_DEFAULT_FLASH_SIZE
+        );
+      } else {
+        this.logger.log('info', `Uploading AmebaD flashloader (${flashloader.fileName})...`);
+        await this.amebaDriver.initFlashloader(
+          flashloader.data,
+          (w: number, t: number) => onProgress(0, w, t)
+        );
+      }
       for (let i = 0; i < images.length; i++) {
         const img = images[i];
         this.logger.log(
