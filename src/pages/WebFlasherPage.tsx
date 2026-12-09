@@ -66,6 +66,7 @@ export const WebFlasherPage: React.FC = () => {
   const [eraseBeforeFlash, setEraseBeforeFlash] = useState<boolean>(true);
   const [amebaEraseSizeBytes, setAmebaEraseSizeBytes] = useState<number>(0x200000);
   const [confirmModal, setConfirmModal] = useState<'erase' | 'flash-erase' | null>(null);
+  const [flashCompleteModal, setFlashCompleteModal] = useState<boolean>(false);
 
   const [extractStartHex, setExtractStartHex] = useState<string>('0x0');
   const [extractSizeHex, setExtractSizeHex] = useState<string>('0x400000');
@@ -453,6 +454,7 @@ export const WebFlasherPage: React.FC = () => {
         percent: 100,
         status: 'MD5 verified — safe to unplug',
       });
+      setFlashCompleteModal(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       appendLog('error', `Flash failed: ${msg}`);
@@ -1222,6 +1224,29 @@ export const WebFlasherPage: React.FC = () => {
                 onClick={confirmModal === 'erase' ? executeFullErase : executeFlash}
               >
                 Confirm &amp; Proceed
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {flashCompleteModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card">
+            <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4ade80' }}>
+              <CheckCircle2 size={20} />
+              Firmware Flash Complete — MD5 Verified
+            </h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+              All firmware images were written and MD5-verified on the chip. It is now safe to reset or unplug your device.
+            </p>
+            <div className="cta-row" style={{ justifyContent: 'flex-end', marginTop: '1.25rem' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setFlashCompleteModal(false)}
+              >
+                OK
               </button>
             </div>
           </div>
