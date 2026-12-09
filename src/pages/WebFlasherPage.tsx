@@ -1481,7 +1481,7 @@ export const WebFlasherPage: React.FC = () => {
                 <label
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: 'flex-start',
                     gap: '0.5rem',
                     marginBottom: '0.75rem',
                     fontSize: '0.85rem',
@@ -1494,9 +1494,19 @@ export const WebFlasherPage: React.FC = () => {
                     checked={extractIncludeFs}
                     disabled={isBusy}
                     onChange={(e) => setExtractIncludeFs(e.target.checked)}
-                    style={{ accentColor: '#fb923c' }}
+                    style={{ accentColor: '#fb923c', marginTop: '0.2rem' }}
                   />
-                  Include SPIFFS / LittleFS / NVS data partitions
+                  <span>
+                    {extractMode === 'full'
+                      ? 'Include SPIFFS / LittleFS / NVS in split partition list'
+                      : 'Include SPIFFS / LittleFS / NVS data partitions'}
+                    <br />
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {extractMode === 'full'
+                        ? 'Full Flash Dump always reads the entire chip (including all data partitions); this only includes or hides them in the split partition list.'
+                        : 'Uncheck to skip reading NVS/SPIFFS/LittleFS (app firmware only).'}
+                    </span>
+                  </span>
                 </label>
               )}
 
