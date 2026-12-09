@@ -9,6 +9,8 @@ import {
   buildAmebaDBlock,
   buildBaudNegotiationFrame,
   detectAmebaDNakStream,
+  normalizeMacAddress,
+  parseAmebaNormalBootOutput,
 } from '../src/flasher/drivers/amebadProtocol.mjs';
 
 test('detectAmebaDNakStream identifies 0x15 NAK heartbeat', () => {
@@ -96,4 +98,16 @@ test('AmebaDSerialAdapter probes download mode and streams blocks with ACK', asy
 
   assert.equal(writtenPackets.length, 2);
   assert.equal(lastProgress, 1500);
+});
+
+test('parseAmebaNormalBootOutput extracts Wi-Fi and BLE MACs from boot banner and ATW?', () => {
+  const banner = 'arch:RTL8720DX,NULL company:Ai-Thinker|B&T ble_mac:94c960b71fcb wifi_mac:00e04c870000 ready';
+  const parsed = parseAmebaNormalBootOutput(banner);
+  assert.equal(parsed.wifiMac, '00:E0:4C:87:00:00');
+  assert.equal(parsed.bleMac, '94:C9:60:B7:1F:CB');
+
+  const atwResp = '# ATW? STA,,1,OPEN,,11:22:33:44:55:68,192.168.1.80,192.168.1.1\r\n[ATW?] OK';
+  const parsedAtw = parseAmebaNormalBootOutput(atwResp);
+  assert.equal(parsedAtw.wifiMac, '11:22:33:44:55:68');
+  assert.equal(normalizeMacAddress('aabbccddeeff'), 'AA:BB:CC:DD:EE:FF');
 });
