@@ -95,15 +95,33 @@ export class AmebaDSerialAdapter {
     this.logger = logger;
     this.isOpen = false;
     this.currentBaudRate = 115200;
+    this.reader = null;
+    this.pendingRead = null;
   }
 
   async open(baudRate = 115200) {
     await this.port.open({ baudRate, bufferSize: 65536 });
     this.isOpen = true;
     this.currentBaudRate = baudRate;
+    this.reader = this.port.readable ? this.port.readable.getReader() : null;
+    this.pendingRead = null;
   }
 
   async close() {
+    if (this.reader) {
+      try {
+        await this.reader.cancel();
+      } catch {
+        // ignore
+      }
+      try {
+        this.reader.releaseLock();
+      } catch {
+        // ignore
+      }
+      this.reader = null;
+      this.pendingRead = null;
+    }
     if (this.isOpen) {
       try {
         await this.port.close();
@@ -130,24 +148,41 @@ export class AmebaDSerialAdapter {
   }
 
   async readBytesWithTimeout(timeoutMs = 1500, minBytes = 2) {
-    const reader = this.port.readable.getReader();
-    const collected = [];
-    const timer = setTimeout(() => {
-      reader.cancel().catch(() => {});
-    }, timeoutMs);
-
-    try {
-      while (collected.length < minBytes) {
-        const { value, done } = await reader.read();
-        if (done || !value) break;
-        for (let i = 0; i < value.length; i++) {
-          collected.push(value[i]);
-        }
-      }
-    } finally {
-      clearTimeout(timer);
-      reader.releaseLock();
+    if (!this.reader && this.port.readable) {
+      this.reader = this.port.readable.getReader();
     }
+    if (!this.reader) {
+      return new Uint8Array(0);
+    }
+
+    const collected = [];
+    const deadline = Date.now() + timeoutMs;
+
+    while (collected.length < minBytes) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+
+      if (!this.pendingRead) {
+        this.pendingRead = this.reader.read();
+      }
+
+      const timeoutPromise = new Promise((resolve) =>
+        setTimeout(() => resolve({ timedOut: true }), remaining)
+      );
+      const res = await Promise.race([this.pendingRead, timeoutPromise]);
+
+      if (res && res.timedOut) {
+        // Keep pendingRead alive without canceling the stream
+        break;
+      }
+
+      this.pendingRead = null;
+      if (!res || res.done || !res.value) break;
+      for (let i = 0; i < res.value.length; i++) {
+        collected.push(res.value[i]);
+      }
+    }
+
     return new Uint8Array(collected);
   }
 
@@ -186,12 +221,15 @@ export class AmebaDSerialAdapter {
       const packet = buildAmebaDBlock(blockNumber, baseAddress + offset, chunk);
 
       let acked = false;
+      let lastRx = [];
       for (let attempt = 0; attempt < 3; attempt++) {
         await this.writeBytes(packet);
+        const rxSeen = [];
         const deadline = Date.now() + 2500;
         while (Date.now() < deadline) {
           const resp = await this.readBytesWithTimeout(Math.max(150, deadline - Date.now()), 1);
           if (resp.length === 0) break;
+          for (let i = 0; i < resp.length; i++) rxSeen.push(resp[i]);
           if (resp.includes(AMEBAD_ACK)) {
             acked = true;
             break;
@@ -201,12 +239,24 @@ export class AmebaDSerialAdapter {
             break;
           }
         }
+        lastRx = rxSeen;
         if (acked) break;
-        this.logger.log('warn', `Block ${idx + 1}/${totalBlocks} retry (${attempt + 1}/3)...`);
+        const hexPreview = rxSeen.length
+          ? rxSeen.slice(0, 8).map((b) => `0x${b.toString(16).padStart(2, '0')}`).join(' ')
+          : 'none';
+        this.logger.log(
+          'warn',
+          `Block ${idx + 1}/${totalBlocks} retry (${attempt + 1}/3) — rx: ${hexPreview}`
+        );
       }
 
       if (!acked) {
-        throw new Error(`AmebaD block ${idx + 1} failed: did not receive 0x06 ACK.`);
+        const hexPreview = lastRx.length
+          ? lastRx.slice(0, 8).map((b) => `0x${b.toString(16).padStart(2, '0')}`).join(' ')
+          : 'none';
+        throw new Error(
+          `AmebaD block ${idx + 1} failed: did not receive 0x06 ACK (rx: ${hexPreview}).`
+        );
       }
 
       const written = Math.min(offset + chunk.length, totalBytes);
