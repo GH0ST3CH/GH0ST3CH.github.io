@@ -64,6 +64,7 @@ export const WebFlasherPage: React.FC = () => {
 
   const [files, setFiles] = useState<FirmwareFileEntry[]>([]);
   const [eraseBeforeFlash, setEraseBeforeFlash] = useState<boolean>(true);
+  const [amebaEraseSizeBytes, setAmebaEraseSizeBytes] = useState<number>(0x200000);
   const [confirmModal, setConfirmModal] = useState<'erase' | 'flash-erase' | null>(null);
 
   const [extractStartHex, setExtractStartHex] = useState<string>('0x0');
@@ -286,7 +287,7 @@ export const WebFlasherPage: React.FC = () => {
       let defaultOffset = '0x10000';
       let role: 'firmware' | 'flashloader' = 'firmware';
 
-      if (lower.includes('flashloader')) {
+      if (lower.includes('flashloader') || lower.includes('floader')) {
         role = 'flashloader';
         defaultOffset = '0x00082000';
       } else if (lower.includes('bootloader')) {
@@ -341,7 +342,7 @@ export const WebFlasherPage: React.FC = () => {
     try {
       await driverRef.current.eraseAll((percent, status) => {
         setEraseProgress({ active: percent < 100, percent, status });
-      }, files);
+      }, files, amebaEraseSizeBytes);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       appendLog('error', `Full erase failed: ${msg}`);
@@ -391,7 +392,8 @@ export const WebFlasherPage: React.FC = () => {
             totalBytes: total,
             status: `Writing ${fileEntry ? fileEntry.fileName : 'firmware'} (${pct}%)`,
           });
-        }
+        },
+        amebaEraseSizeBytes
       );
 
       setFlashProgress((prev) => ({
@@ -764,9 +766,20 @@ export const WebFlasherPage: React.FC = () => {
 
               {files.length === 0 ? (
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                  No firmware files loaded. You can run <strong>Full Erase</strong> or{' '}
-                  <strong>Extract Firmware</strong> without loading any files, or add{' '}
-                  <code>.bin</code> images here to flash.
+                  {platformHint === 'realtek-amebad' ? (
+                    <>
+                      No files loaded. For BW16, click <strong>Add Firmware</strong> and load{' '}
+                      <code>imgtool_flashloader_amebad.bin</code> (auto-tagged as{' '}
+                      <strong>AmebaD Flashloader</strong>) to run <strong>Full Erase</strong> or{' '}
+                      <strong>Flash Firmware</strong>.
+                    </>
+                  ) : (
+                    <>
+                      No firmware files loaded. You can run <strong>Full Erase</strong> or{' '}
+                      <strong>Extract Firmware</strong> without loading any files, or add{' '}
+                      <code>.bin</code> images here to flash.
+                    </>
+                  )}
                 </p>
               ) : (
                 <div className="firmware-list">
@@ -778,7 +791,7 @@ export const WebFlasherPage: React.FC = () => {
                         </div>
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                           {formatBytes(entry.sizeBytes)}
-                          {device.family === 'realtek-amebad' && (
+                          {(platformHint === 'realtek-amebad' || device.family === 'realtek-amebad') && (
                             <>
                               {' · '}
                               <select
@@ -861,6 +874,24 @@ export const WebFlasherPage: React.FC = () => {
               <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.1rem' }}>
                 3. Operations &amp; Progress
               </h2>
+
+              {platformHint === 'realtek-amebad' && (
+                <div className="field" style={{ maxWidth: '320px', marginBottom: '1rem' }}>
+                  <label htmlFor="ameba-erase-size">BW16 Erase Flash Size</label>
+                  <select
+                    id="ameba-erase-size"
+                    className="select input-mono"
+                    value={amebaEraseSizeBytes}
+                    disabled={isBusy}
+                    onChange={(e) => setAmebaEraseSizeBytes(Number(e.target.value))}
+                  >
+                    <option value={0x200000}>2 MB (Default - Standard BW16)</option>
+                    <option value={0x400000}>4 MB (BW16E / Extended)</option>
+                    <option value={0x800000}>8 MB</option>
+                    <option value={0x1000000}>16 MB</option>
+                  </select>
+                </div>
+              )}
 
               <label
                 style={{
