@@ -247,12 +247,13 @@ export class EsptoolDriver {
       ) => Promise<Uint8Array>;
     };
 
-    // Read in 1 MB chunks (16 round-trips for 16 MB instead of 256) so esptool-js 0.7.1
-    // stays fast while still recovering from transient serial errors with per-chunk retry.
-    const CHUNK_SIZE = 0x100000;
+    // Read in 256 KB chunks (matching esptool.py's 64 * 4 KB inflight window) and
+    // throttle UI progress updates so React re-renders never stall the Web Serial reader.
+    const CHUNK_SIZE = 0x40000;
     const MAX_RETRIES = 3;
     const result = new Uint8Array(sizeBytes);
     let offset = 0;
+    let lastProgressAt = 0;
 
     while (offset < sizeBytes) {
       const chunkSize = Math.min(CHUNK_SIZE, sizeBytes - offset);
@@ -265,7 +266,11 @@ export class EsptoolDriver {
             chunkAddress,
             chunkSize,
             (_packet: Uint8Array, progress: number) => {
-              onProgress?.(Math.min(offset + progress, sizeBytes), sizeBytes);
+              const now = Date.now();
+              if (now - lastProgressAt >= 150) {
+                lastProgressAt = now;
+                onProgress?.(Math.min(offset + progress, sizeBytes), sizeBytes);
+              }
             }
           );
           if (read.length !== chunkSize) {
@@ -285,11 +290,7 @@ export class EsptoolDriver {
               'warn',
               `Read chunk at 0x${chunkAddress.toString(16)} failed (${msg}). Retrying (${attempt}/${MAX_RETRIES})...`
             );
-            await new Promise((resolve) => setTimeout(resolve, 400));
-            if (this.currentBaudRate > 460800) {
-              this.logger.log('info', 'Stepping down baud rate to 460800 bps for read stability...');
-              await this.changeBaudRate(460800);
-            }
+            await new Promise((resolve) => setTimeout(resolve, 500));
           } else {
             throw err;
           }
