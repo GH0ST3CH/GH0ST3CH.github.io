@@ -23,6 +23,7 @@ export const siteConfig = {
   githubUsername: 'GH0ST3CH',
   githubUrl: 'https://github.com/GH0ST3CH',
   supportUrl: 'https://buymeacoffee.com/ghostech',
+  cashAppUrl: 'https://cash.app/$GH0ST3CH',
   repairEmail: 'iamghostechrepair@gmail.com',
   socialLinks: [
     {
