@@ -650,7 +650,7 @@ export const WebFlasherPage: React.FC = () => {
         }
 
         if (ptOffset < 0 && bootOffset < 0) {
-          appendLog('warn', 'No ESP32 partition table found — falling back to Full Flash Dump.');
+          appendLog('warn', 'No ESP32 partition table found — falling back to Full Flash Extract.');
           const fullDump = await driverRef.current.readFlash(0, totalChipBytes, (r, tot) => {
             const pct = tot > 0 ? Math.min(100, Math.round((r / tot) * 100)) : 0;
             setExtractProgress({
@@ -792,7 +792,7 @@ export const WebFlasherPage: React.FC = () => {
         return;
       }
 
-      // Full Flash Dump or Custom Range
+      // Full Flash Extract or Custom Range
       const data = await driverRef.current.readFlash(startAddr, readLen, (readBytes, totalBytes) => {
         const pct = totalBytes > 0 ? Math.min(100, Math.round((readBytes / totalBytes) * 100)) : 0;
         setExtractProgress({
@@ -1445,9 +1445,9 @@ export const WebFlasherPage: React.FC = () => {
                 4. Extract Flash from Chip
               </h2>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1rem', lineHeight: 1.5 }}>
-                <strong>Full Flash Dump</strong> backs up the entire chip—including all saved Wi-Fi
+                <strong>Full Flash Extract</strong> backs up the entire chip—including all saved Wi-Fi
                 settings, presets, and stored files—and splits out every detected partition.{' '}
-                <strong>Smart Merged (Fast)</strong> extracts just the main program and boot setup so
+                <strong>Smart Flash Extract</strong> extracts just the main program and boot setup so
                 it stays clean like stock firmware, unless you check the box below to also include
                 saved settings and files. <strong>Custom Range</strong> reads a specific hex address
                 and length.
@@ -1460,7 +1460,7 @@ export const WebFlasherPage: React.FC = () => {
                   disabled={isBusy}
                   onClick={() => setExtractMode('full')}
                 >
-                  Full Flash Dump
+                  Full Flash Extract
                 </button>
                 <button
                   type="button"
@@ -1468,7 +1468,7 @@ export const WebFlasherPage: React.FC = () => {
                   disabled={isBusy}
                   onClick={() => setExtractMode('smart')}
                 >
-                  Smart Merged (Fast)
+                  Smart Flash Extract
                 </button>
                 <button
                   type="button"
@@ -1552,7 +1552,7 @@ export const WebFlasherPage: React.FC = () => {
                   {busyOp === 'reading'
                     ? 'Extracting...'
                     : extractMode === 'smart'
-                      ? 'Smart Extract Flash'
+                      ? 'Smart Flash Extract'
                       : extractMode === 'full'
                         ? `Extract Full Flash (${device.flashSizeLabel || '4MB'})`
                         : 'Extract Custom Range'}
@@ -1912,7 +1912,7 @@ export const WebFlasherPage: React.FC = () => {
                 {extractReport.mode === 'smart'
                   ? 'Download Merged .bin'
                   : extractReport.mode === 'full'
-                    ? 'Download Full Dump .bin'
+                    ? 'Download Full Extract .bin'
                     : 'Download Range .bin'}
               </button>
 
