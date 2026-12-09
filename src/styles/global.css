@@ -631,10 +631,15 @@ main {
   .terminal-panel {
     position: sticky;
     top: 84px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 104px);
   }
 
   .terminal-body {
-    max-height: calc(100vh - 160px);
+    flex: 1;
+    height: auto;
+    min-height: 0;
   }
 }
 
@@ -859,4 +864,15 @@ main {
 
 .navbar-brand, .navbar-brand span {
   color: #ffffff !important;
+}
+
+.footer-donate-btn {
+  border-color: rgba(0, 214, 50, 0.45);
+  color: #4ade80;
+}
+
+.footer-donate-btn:hover {
+  border-color: #00d632;
+  background: rgba(0, 214, 50, 0.12);
+  color: #86efac;
 }
