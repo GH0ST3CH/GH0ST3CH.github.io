@@ -67,7 +67,7 @@ export const Navbar: React.FC = () => {
             }}
           >
             <Wrench size={16} />
-            Repair &amp; Modifications
+            Service Request Form
           </a>
           <a
             href={siteConfig.shopUrl}
@@ -124,7 +124,7 @@ export const Navbar: React.FC = () => {
           }}
         >
           <Wrench size={16} />
-          Repair &amp; Modifications
+          Service Request Form
         </a>
         <a
           href={siteConfig.shopUrl}
