@@ -613,15 +613,9 @@ export const WebFlasherPage: React.FC = () => {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                       <Gamepad2 size={20} color="#c4b5fd" />
-                      <div>
-                        <strong style={{ color: 'var(--text-primary)' }}>
-                          Want to play GH0ST3CH&apos;s Bordem Game?
-                        </strong>
-                        <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                          Since Web Serial isn&apos;t available in this browser, you can play our
-                          Twilight Town endless runner right here.
-                        </div>
-                      </div>
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        Want to play GH0ST3CH&apos;s Bordem Game?
+                      </strong>
                     </div>
                     <div className="cta-row" style={{ margin: 0 }}>
                       <button
