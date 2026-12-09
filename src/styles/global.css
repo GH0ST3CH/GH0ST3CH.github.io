@@ -627,6 +627,17 @@ main {
   overflow: hidden;
 }
 
+@media (min-width: 961px) {
+  .terminal-panel {
+    position: sticky;
+    top: 84px;
+  }
+
+  .terminal-body {
+    max-height: calc(100vh - 160px);
+  }
+}
+
 .terminal-toolbar {
   display: flex;
   align-items: center;
