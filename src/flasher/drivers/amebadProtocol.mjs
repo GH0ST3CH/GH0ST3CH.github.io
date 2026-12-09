@@ -210,9 +210,36 @@ export class AmebaDSerialAdapter {
     return false;
   }
 
+  async waitForAck(timeoutMs = 3000) {
+    const rxSeen = [];
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const resp = await this.readBytesWithTimeout(Math.max(150, deadline - Date.now()), 1);
+      if (resp.length === 0) break;
+      for (let i = 0; i < resp.length; i++) rxSeen.push(resp[i]);
+      if (resp.includes(AMEBAD_ACK)) {
+        return { ok: true, rxSeen };
+      }
+      if (!resp.every((b) => b === AMEBAD_NAK)) {
+        break;
+      }
+    }
+    return { ok: false, rxSeen };
+  }
+
   async sendImageBlocks(imageData, baseAddress, onProgress) {
     const totalBytes = imageData.length;
     const totalBlocks = Math.ceil(totalBytes / AMEBAD_BLOCK_SIZE);
+
+    this.logger.log('info', 'Sending CMD_XMD (0x07) to start AmebaD XMODEM transfer...');
+    await this.writeBytes(new Uint8Array([AMEBAD_PING]));
+    const xmdStart = await this.waitForAck(3000);
+    if (!xmdStart.ok) {
+      const hex = xmdStart.rxSeen.length
+        ? xmdStart.rxSeen.slice(0, 8).map((b) => `0x${b.toString(16).padStart(2, '0')}`).join(' ')
+        : 'none';
+      throw new Error(`AmebaD did not ACK CMD_XMD (0x07) (rx: ${hex}).`);
+    }
 
     for (let idx = 0; idx < totalBlocks; idx++) {
       const offset = idx * AMEBAD_BLOCK_SIZE;
@@ -264,6 +291,10 @@ export class AmebaDSerialAdapter {
         onProgress(written, totalBytes);
       }
     }
+
+    // Send EOT (0x04) to finish XMODEM transfer cleanly
+    await this.writeBytes(new Uint8Array([AMEBAD_CMD_RESET]));
+    await this.waitForAck(1500);
   }
 
   async initFlashloader(flashloaderData, onUploadProgress) {
