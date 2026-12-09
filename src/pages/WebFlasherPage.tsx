@@ -13,9 +13,11 @@ import {
   RotateCcw,
   ShieldAlert,
   Terminal as TerminalIcon,
+  Gamepad2,
   Trash2,
 } from 'lucide-react';
 import { HeroLogo } from '../components/HeroLogo';
+import { GhostBordemGame } from '../components/GhostBordemGame';
 import { DriverManager, readAmebaNormalBootMac, TargetPlatformHint } from '../flasher/drivers/DriverManager';
 import { formatBytes, parseHexOffset, validateFirmwareFiles } from '../flasher/firmwareValidator.mjs';
 import type {
@@ -67,6 +69,8 @@ export const WebFlasherPage: React.FC = () => {
   const [amebaEraseSizeBytes, setAmebaEraseSizeBytes] = useState<number>(0x200000);
   const [confirmModal, setConfirmModal] = useState<'erase' | 'flash-erase' | null>(null);
   const [flashCompleteModal, setFlashCompleteModal] = useState<boolean>(false);
+  const [noSerialGameChoice, setNoSerialGameChoice] = useState<'prompt' | 'playing' | 'dismissed'>('prompt');
+  const [flashGameChoice, setFlashGameChoice] = useState<'prompt' | 'playing' | 'dismissed'>('prompt');
 
   const [extractStartHex, setExtractStartHex] = useState<string>('0x0');
   const [extractSizeHex, setExtractSizeHex] = useState<string>('0x400000');
@@ -391,6 +395,7 @@ export const WebFlasherPage: React.FC = () => {
     setConfirmModal(null);
     if (!driverRef.current || !device.compatible || !validation.valid) return;
     setBusyOp('flashing');
+    setFlashGameChoice((prev) => (prev === 'playing' ? 'playing' : 'prompt'));
 
     if (eraseBeforeFlash) {
       setEraseProgress({ active: true, percent: 15, status: 'Erasing flash before write...' });
@@ -584,15 +589,64 @@ export const WebFlasherPage: React.FC = () => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
           {!hasWebSerial && (
-            <div className="alert alert-danger">
-              <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div>
-                <strong>Web Serial API Unavailable:</strong>{' '}
-                {!isSecure
-                  ? 'Web Serial requires a secure HTTPS context.'
-                  : 'Your current browser does not support the Web Serial API. Please use desktop Google Chrome (v89+) or Microsoft Edge (v89+). Mobile browsers, Safari, and Firefox do not currently support Web Serial flashing.'}
+            <>
+              <div className="alert alert-danger">
+                <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <strong>Web Serial API Unavailable:</strong>{' '}
+                  {!isSecure
+                    ? 'Web Serial requires a secure HTTPS context.'
+                    : 'Your current browser does not expose the Web Serial API. Please use a browser with Web Serial support such as Google Chrome (v89+) or Microsoft Edge (v89+).'}
+                </div>
               </div>
-            </div>
+
+              {noSerialGameChoice === 'prompt' && (
+                <div className="card" style={{ borderColor: 'rgba(167, 139, 250, 0.45)' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <Gamepad2 size={20} color="#c4b5fd" />
+                      <div>
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          Want to play GH0ST3CH&apos;s Bordem Game?
+                        </strong>
+                        <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                          Since Web Serial isn&apos;t available in this browser, you can play our
+                          Twilight Town endless runner right here.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="cta-row" style={{ margin: 0 }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setNoSerialGameChoice('playing')}
+                      >
+                        Yes, Play
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setNoSerialGameChoice('dismissed')}
+                      >
+                        No Thanks
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {noSerialGameChoice === 'playing' && (
+                <GhostBordemGame onClose={() => setNoSerialGameChoice('dismissed')} />
+              )}
+            </>
           )}
 
           <div className="alert alert-info">
@@ -1053,6 +1107,54 @@ export const WebFlasherPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {hasWebSerial && (busyOp === 'flashing' || flashGameChoice === 'playing') && (
+                <>
+                  {flashGameChoice === 'prompt' && (
+                    <div
+                      style={{
+                        marginTop: '1rem',
+                        padding: '0.8rem 0.95rem',
+                        borderRadius: '8px',
+                        background: 'rgba(52, 25, 94, 0.35)',
+                        border: '1px solid rgba(167, 139, 250, 0.35)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                        <Gamepad2 size={18} color="#c4b5fd" />
+                        <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                          Play <strong>GH0ST3CH&apos;s Bordem Game</strong> while flashing?
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => setFlashGameChoice('playing')}
+                        >
+                          Yes, Play
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setFlashGameChoice('dismissed')}
+                        >
+                          No Thanks
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {flashGameChoice === 'playing' && (
+                    <GhostBordemGame onClose={() => setFlashGameChoice('dismissed')} />
+                  )}
+                </>
+              )}
             </div>
 
             {/* 4. Extract Firmware from Chip (Espressif only) */}
