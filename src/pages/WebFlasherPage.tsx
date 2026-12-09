@@ -16,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { HeroLogo } from '../components/HeroLogo';
-import { DriverManager, TargetPlatformHint } from '../flasher/drivers/DriverManager';
+import { DriverManager, readAmebaNormalBootMac, TargetPlatformHint } from '../flasher/drivers/DriverManager';
 import { formatBytes, parseHexOffset, validateFirmwareFiles } from '../flasher/firmwareValidator.mjs';
 import type {
   DeviceInfo,
@@ -111,6 +111,7 @@ export const WebFlasherPage: React.FC = () => {
   const terminalBodyRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const driverRef = useRef<DriverManager | null>(null);
+  const lastPortRef = useRef<SerialPort | null>(null);
 
   const appendLog = (level: LogLevel, message: string) => {
     setTerminalLogs((prev) => [
@@ -149,6 +150,7 @@ export const WebFlasherPage: React.FC = () => {
     try {
       appendLog('info', 'Requesting Web Serial port permission from browser...');
       const port = await navigator.serial.requestPort();
+      lastPortRef.current = port;
 
       port.addEventListener('disconnect', () => {
         appendLog('error', 'Serial device disconnected unexpectedly.');
@@ -185,6 +187,62 @@ export const WebFlasherPage: React.FC = () => {
         appendLog('error', `Connection error: ${msg}`);
       }
       setDevice(INITIAL_DEVICE);
+    } finally {
+      setBusyOp('idle');
+    }
+  };
+
+
+  const handleReadAmebaMac = async () => {
+    if (!hasWebSerial || busyOp !== 'idle') return;
+    setBusyOp('reading');
+    try {
+      if (driverRef.current) {
+        await driverRef.current.disconnect();
+        driverRef.current = null;
+        setDevice((prev) => ({
+          ...prev,
+          connected: false,
+          bootloaderStatus: 'Disconnected for Normal-Boot Read',
+        }));
+      }
+      const port = lastPortRef.current ?? (await navigator.serial.requestPort());
+      lastPortRef.current = port;
+
+      const result = await readAmebaNormalBootMac(port, {
+        log: appendLog,
+        rawWrite: () => {},
+      });
+
+      let formattedMac: string | null = null;
+      if (result.wifiMac && result.bleMac) {
+        formattedMac = `Wi-Fi: ${result.wifiMac} | BLE: ${result.bleMac}`;
+      } else if (result.wifiMac) {
+        formattedMac = result.wifiMac;
+      } else if (result.bleMac) {
+        formattedMac = `BLE: ${result.bleMac}`;
+      }
+
+      if (formattedMac) {
+        setDevice((prev) => ({
+          ...prev,
+          macAddress: formattedMac as string,
+          portLabel: result.portLabel,
+        }));
+        appendLog('success', `Normal-Boot MAC detected: ${formattedMac}`);
+      } else {
+        appendLog(
+          'warn',
+          'No Wi-Fi/BLE MAC detected in normal-boot output (115200 bps). Ensure the board is not in BURN mode and runs firmware that prints boot logs or supports ATW?.'
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.toLowerCase().includes('no port selected') || msg.toLowerCase().includes('cancelled')) {
+        appendLog('warn', 'Serial port selection cancelled by user.');
+      } else {
+        appendLog('error', `Normal-Boot MAC read failed: ${msg}`);
+      }
     } finally {
       setBusyOp('idle');
     }
@@ -568,6 +626,18 @@ export const WebFlasherPage: React.FC = () => {
                   <PowerOff size={16} />
                   Disconnect Device
                 </button>
+                {platformHint === 'realtek-amebad' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={!hasWebSerial || isBusy}
+                    onClick={handleReadAmebaMac}
+                    title="Reads Wi-Fi / BLE MAC from normal-boot logs or AT firmware at 115200 bps (without BURN mode)"
+                  >
+                    <Cpu size={16} />
+                    {busyOp === 'reading' ? 'Reading MAC...' : 'Read MAC (Normal Boot)'}
+                  </button>
+                )}
               </div>
 
               <div className="info-grid">
