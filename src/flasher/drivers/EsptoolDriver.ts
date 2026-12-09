@@ -343,7 +343,20 @@ export class EsptoolDriver {
   async resetDevice(): Promise<void> {
     if (!this.loader) throw new Error('Device not connected.');
     this.logger.log('info', 'Issuing hardware reset...');
-    await this.loader.after('hard_reset');
+    try {
+      await this.loader.after('hard_reset');
+    } catch {
+      // Continue to explicit DTR/RTS pulse below
+    }
+    try {
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch {
+      // Port may have already reset/re-enumerated on USB-CDC
+    }
     this.logger.log('success', 'Device reset signal sent.');
   }
 
