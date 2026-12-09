@@ -93,6 +93,8 @@ export const WebFlasherPage: React.FC = () => {
     bytes: Uint8Array;
     stages: ExtractedStage[];
   } | null>(null);
+  const [extractModalOpen, setExtractModalOpen] = useState<boolean>(false);
+  const [selectedStageKeys, setSelectedStageKeys] = useState<Record<string, boolean>>({});
   const [extractProgress, setExtractProgress] = useState<{
     active: boolean;
     percent: number;
@@ -153,6 +155,8 @@ export const WebFlasherPage: React.FC = () => {
       status: 'Idle',
     });
     setExtractReport(null);
+    setExtractModalOpen(false);
+    setSelectedStageKeys({});
   };
 
   const [terminalLogs, setTerminalLogs] = useState<TerminalEntry[]>([
@@ -509,6 +513,77 @@ export const WebFlasherPage: React.FC = () => {
     setTimeout(() => URL.revokeObjectURL(url), 15000);
   };
 
+  const stageKey = (st: ExtractedStage) => `${st.hexOffset}-${st.name}`;
+
+  const openExtractResults = (report: {
+    mode: 'full' | 'smart' | 'range';
+    filename: string;
+    bytes: Uint8Array;
+    stages: ExtractedStage[];
+  }) => {
+    const initialSel: Record<string, boolean> = {};
+    for (const st of report.stages) {
+      initialSel[stageKey(st)] = true;
+    }
+    setSelectedStageKeys(initialSel);
+    setExtractReport(report);
+    setExtractModalOpen(true);
+  };
+
+  const readAppPartitionSmart = async (
+    driver: DriverManager,
+    startAddr: number,
+    avail: number,
+    onPartProgress: (read: number, estTotal: number) => void
+  ): Promise<Uint8Array | null> => {
+    const probeLen = Math.min(0x1000, avail);
+    const firstPage = await driver.readFlash(startAddr, probeLen);
+    if (lastNonFFIndex(firstPage, 0, firstPage.length) < 0) {
+      return null;
+    }
+
+    if (firstPage[0] !== 0xe9) {
+      const rest =
+        avail > probeLen
+          ? await driver.readFlash(startAddr + probeLen, avail - probeLen, (r, t) =>
+              onPartProgress(probeLen + r, probeLen + t)
+            )
+          : new Uint8Array(0);
+      const combined = new Uint8Array(probeLen + rest.length);
+      combined.set(firstPage, 0);
+      combined.set(rest, probeLen);
+      const last = lastNonFFIndex(combined, 0, combined.length);
+      if (last < 0) return null;
+      const trimmedLen = Math.min(combined.length, (last + 1 + 0xfff) & ~0xfff);
+      return combined.slice(0, trimmedLen);
+    }
+
+    let current = firstPage;
+    while (true) {
+      const parsed = parseEspImageAt(current, 0);
+      if (parsed && !parsed.incomplete) {
+        return current.slice(0, parsed.length);
+      }
+      const targetTotal =
+        parsed && parsed.needAtLeast && parsed.needAtLeast <= avail
+          ? parsed.needAtLeast
+          : avail;
+      if (current.length >= targetTotal) {
+        return current;
+      }
+      const remaining = targetTotal - current.length;
+      const nextChunk = await driver.readFlash(
+        startAddr + current.length,
+        remaining,
+        (r) => onPartProgress(current.length + r, targetTotal)
+      );
+      const merged = new Uint8Array(current.length + nextChunk.length);
+      merged.set(current, 0);
+      merged.set(nextChunk, current.length);
+      current = merged;
+    }
+  };
+
   const executeExtract = async () => {
     if (!driverRef.current || !device.compatible || busyOp !== 'idle') return;
 
@@ -533,6 +608,7 @@ export const WebFlasherPage: React.FC = () => {
 
     setBusyOp('reading');
     setExtractReport(null);
+    setExtractModalOpen(false);
     setExtractGameChoice((prev) => (prev === 'playing' ? 'playing' : 'prompt'));
     setExtractProgress({
       active: true,
@@ -586,14 +662,13 @@ export const WebFlasherPage: React.FC = () => {
             });
           });
           const filename = `${safeChip}_0x0_${formatBytes(fullDump.length).replace(/\s+/g, '')}.bin`;
-          triggerDownload(new Blob([fullDump.slice().buffer], { type: 'application/octet-stream' }), filename);
-          setExtractReport({ mode: 'full', filename, bytes: fullDump, stages: [] });
+          openExtractResults({ mode: 'full', filename, bytes: fullDump, stages: [] });
           setExtractProgress({
             active: false,
             percent: 100,
             readBytes: fullDump.length,
             totalBytes: fullDump.length,
-            status: `Downloaded ${filename}`,
+            status: `Ready: ${filename}`,
           });
           return;
         }
@@ -652,29 +727,31 @@ export const WebFlasherPage: React.FC = () => {
           }
 
           if (p.type === 0x00) {
-            const probe = await driverRef.current.readFlash(p.offset, Math.min(0x1000, avail));
-            if (lastNonFFIndex(probe, 0, probe.length) < 0) continue;
-
-            const partData = await driverRef.current.readFlash(p.offset, avail, (r, tot) => {
-              const basePct = 15 + Math.round(((i + r / Math.max(1, tot)) / Math.max(1, partsToRead.length)) * 85);
-              setExtractProgress({
-                active: true,
-                percent: Math.min(99, basePct),
-                readBytes: r,
-                totalBytes: tot,
-                status: `Extracting ${p.name} (${p.hexOffset})...`,
+            const appBytes = await readAppPartitionSmart(
+              driverRef.current,
+              p.offset,
+              avail,
+              (r, tot) => {
+                const basePct = 15 + Math.round(((i + r / Math.max(1, tot)) / Math.max(1, partsToRead.length)) * 85);
+                setExtractProgress({
+                  active: true,
+                  percent: Math.min(99, basePct),
+                  readBytes: r,
+                  totalBytes: tot,
+                  status: `Extracting ${p.name} (${p.hexOffset})...`,
+                });
+              }
+            );
+            if (appBytes && appBytes.length > 0) {
+              stages.push({
+                name: p.name,
+                typeLabel: p.typeLabel,
+                offset: p.offset,
+                hexOffset: p.hexOffset,
+                bytes: appBytes,
+                filename: `${safeChip}_${p.hexOffset}_${p.name}.bin`,
               });
-            });
-            const ai = parseEspImageAt(partData, 0);
-            const trimmed = ai && !ai.incomplete ? partData.slice(0, ai.length) : partData;
-            stages.push({
-              name: p.name,
-              typeLabel: p.typeLabel,
-              offset: p.offset,
-              hexOffset: p.hexOffset,
-              bytes: trimmed,
-              filename: `${safeChip}_${p.hexOffset}_${p.name}.bin`,
-            });
+            }
           } else if (extractIncludeFs) {
             const fsData = await driverRef.current.readFlash(p.offset, avail, (r, tot) => {
               const basePct = 15 + Math.round(((i + r / Math.max(1, tot)) / Math.max(1, partsToRead.length)) * 85);
@@ -704,14 +781,13 @@ export const WebFlasherPage: React.FC = () => {
         const sortedStages = stages.sort((a, b) => a.offset - b.offset);
         const merged = buildMergedFirmwareBuffer(sortedStages);
         const filename = `${safeChip}_smart_merged_${formatBytes(merged.length).replace(/\s+/g, '')}.bin`;
-        triggerDownload(new Blob([merged.slice().buffer], { type: 'application/octet-stream' }), filename);
-        setExtractReport({ mode: 'smart', filename, bytes: merged, stages: sortedStages });
+        openExtractResults({ mode: 'smart', filename, bytes: merged, stages: sortedStages });
         setExtractProgress({
           active: false,
           percent: 100,
           readBytes: merged.length,
           totalBytes: merged.length,
-          status: `Downloaded ${filename} (${sortedStages.length} partitions)`,
+          status: `Ready: ${filename} (${sortedStages.length} partitions)`,
         });
         return;
       }
@@ -730,11 +806,10 @@ export const WebFlasherPage: React.FC = () => {
 
       const stages =
         extractMode === 'full'
-          ? parseExtractedStagesFromBuffer(data, data.length, safeChip, true)
+          ? parseExtractedStagesFromBuffer(data, data.length, safeChip, extractIncludeFs)
           : [];
       const filename = `${safeChip}_0x${startAddr.toString(16)}_${formatBytes(data.length).replace(/\s+/g, '')}.bin`;
-      triggerDownload(new Blob([data.slice().buffer], { type: 'application/octet-stream' }), filename);
-      setExtractReport({ mode: extractMode, filename, bytes: data, stages });
+      openExtractResults({ mode: extractMode, filename, bytes: data, stages });
 
       setExtractProgress({
         active: false,
@@ -743,8 +818,8 @@ export const WebFlasherPage: React.FC = () => {
         totalBytes: data.length,
         status:
           stages.length > 0
-            ? `Downloaded ${filename} (${stages.length} partitions parsed)`
-            : `Downloaded ${filename}`,
+            ? `Ready: ${filename} (${stages.length} partitions detected)`
+            : `Ready: ${filename}`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1402,13 +1477,13 @@ export const WebFlasherPage: React.FC = () => {
                 </button>
               </div>
 
-              {extractMode === 'smart' && (
+              {(extractMode === 'smart' || extractMode === 'full') && (
                 <label
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
-                    marginBottom: '1rem',
+                    marginBottom: '0.75rem',
                     fontSize: '0.85rem',
                     color: 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -1424,6 +1499,13 @@ export const WebFlasherPage: React.FC = () => {
                   Include SPIFFS / LittleFS / NVS data partitions
                 </label>
               )}
+
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: '0.9rem' }}>
+                Reading at <strong>{device.connected ? device.currentBaudRate : selectedBaud} bps</strong>.
+                {(device.connected ? device.currentBaudRate : selectedBaud) <= 115200 && (
+                  <> Select <strong>460800</strong> or <strong>921600 bps</strong> in Section 1 for much faster extraction.</>
+                )}
+              </p>
 
               {extractMode === 'range' && (
                 <div className="form-grid" style={{ marginBottom: '1rem' }}>
@@ -1465,10 +1547,10 @@ export const WebFlasherPage: React.FC = () => {
                   {busyOp === 'reading'
                     ? 'Extracting...'
                     : extractMode === 'smart'
-                      ? 'Smart Extract & Download .bin'
+                      ? 'Smart Extract Flash'
                       : extractMode === 'full'
                         ? `Extract Full Flash (${device.flashSizeLabel || '4MB'})`
-                        : 'Extract Range & Download .bin'}
+                        : 'Extract Custom Range'}
                 </button>
                 {extractMode === 'range' && device.flashSizeBytes && (
                   <button
@@ -1525,6 +1607,14 @@ export const WebFlasherPage: React.FC = () => {
                       Extracted: {extractReport.filename} ({formatBytes(extractReport.bytes.length)})
                     </strong>
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setExtractModalOpen(true)}
+                      >
+                        <Download size={14} />
+                        Download Options
+                      </button>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -1782,6 +1872,239 @@ export const WebFlasherPage: React.FC = () => {
                 onClick={() => setFlashCompleteModal(false)}
               >
                 OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {extractModalOpen && extractReport && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card" style={{ maxWidth: '640px', width: '92vw', maxHeight: '85vh', overflowY: 'auto' }}>
+            <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4ade80' }}>
+              <CheckCircle2 size={20} />
+              Flash Extraction Complete
+            </h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '0.9rem' }}>
+              Extracted <strong>{extractReport.filename}</strong> ({formatBytes(extractReport.bytes.length)})
+              {extractReport.stages.length > 0
+                ? ` with ${extractReport.stages.length} detected partitions.`
+                : '.'}
+            </p>
+
+            <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '1rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  triggerDownload(
+                    new Blob([extractReport.bytes.slice().buffer], { type: 'application/octet-stream' }),
+                    extractReport.filename
+                  )
+                }
+              >
+                <Download size={16} />
+                {extractReport.mode === 'smart'
+                  ? 'Download Merged .bin'
+                  : extractReport.mode === 'full'
+                    ? 'Download Full Dump .bin'
+                    : 'Download Range .bin'}
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setFiles([
+                    {
+                      id: `extracted-${Date.now()}`,
+                      fileName: extractReport.filename,
+                      sizeBytes: extractReport.bytes.length,
+                      offsetHex: extractMode === 'range' ? extractStartHex : '0x0',
+                      offsetNum:
+                        extractMode === 'range'
+                          ? (parseHexOffset(extractStartHex).value ?? 0)
+                          : 0,
+                      data: extractReport.bytes,
+                      role: 'firmware',
+                    },
+                  ]);
+                  appendLog(
+                    'success',
+                    `Loaded ${extractReport.filename} into Section 2 (Firmware Files) for flashing.`
+                  );
+                  setExtractModalOpen(false);
+                }}
+              >
+                Load into Flasher ↑
+              </button>
+            </div>
+
+            {extractReport.stages.length > 0 && (
+              <div
+                style={{
+                  borderTop: '1px solid var(--border-subtle)',
+                  paddingTop: '0.9rem',
+                  marginTop: '0.5rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    flexWrap: 'wrap',
+                    marginBottom: '0.65rem',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.88rem' }}>
+                    Detected Partitions ({Object.values(selectedStageKeys).filter(Boolean).length}/
+                    {extractReport.stages.length} selected)
+                  </strong>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        const all: Record<string, boolean> = {};
+                        extractReport.stages.forEach((s) => {
+                          all[stageKey(s)] = true;
+                        });
+                        setSelectedStageKeys(all);
+                      }}
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setSelectedStageKeys({})}
+                    >
+                      Select None
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.9rem' }}>
+                  {extractReport.stages.map((st) => {
+                    const key = stageKey(st);
+                    const checked = Boolean(selectedStageKeys[key]);
+                    return (
+                      <div
+                        key={key}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          padding: '0.45rem 0.65rem',
+                          borderRadius: '6px',
+                          background: 'var(--bg-primary)',
+                          fontSize: '0.8rem',
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            cursor: 'pointer',
+                            flex: 1,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              setSelectedStageKeys((prev) => ({
+                                ...prev,
+                                [key]: e.target.checked,
+                              }))
+                            }
+                            style={{ accentColor: '#fb923c' }}
+                          />
+                          <span className="input-mono">
+                            <strong>{st.name}</strong> ({st.typeLabel}) @ {st.hexOffset} ·{' '}
+                            {formatBytes(st.bytes.length)}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            triggerDownload(
+                              new Blob([st.bytes.slice().buffer], {
+                                type: 'application/octet-stream',
+                              }),
+                              st.filename
+                            )
+                          }
+                        >
+                          Download .bin
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="cta-row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={extractReport.stages.filter((s) => selectedStageKeys[stageKey(s)]).length === 0}
+                    onClick={() => {
+                      const chosen = extractReport.stages.filter((s) => selectedStageKeys[stageKey(s)]);
+                      if (chosen.length === 0) return;
+                      const manifest = chosen
+                        .map(
+                          (s) =>
+                            `${s.hexOffset.padEnd(10)} ${s.filename} (${s.typeLabel}, ${s.bytes.length} bytes)`
+                        )
+                        .join('\n');
+                      const zipBlob = buildStoreZipBlob([
+                        ...chosen.map((s) => ({ name: s.filename, data: s.bytes })),
+                        { name: 'flash_offsets.txt', data: manifest + '\n' },
+                      ]);
+                      triggerDownload(
+                        zipBlob,
+                        extractReport.filename.replace(/\.bin$/i, '_selected_partitions.zip')
+                      );
+                    }}
+                  >
+                    Download Selected (.zip)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={extractReport.stages.filter((s) => selectedStageKeys[stageKey(s)]).length === 0}
+                    onClick={() => {
+                      const chosen = extractReport.stages.filter((s) => selectedStageKeys[stageKey(s)]);
+                      chosen.forEach((s, idx) => {
+                        setTimeout(() => {
+                          triggerDownload(
+                            new Blob([s.bytes.slice().buffer], {
+                              type: 'application/octet-stream',
+                            }),
+                            s.filename
+                          );
+                        }, idx * 180);
+                      });
+                    }}
+                  >
+                    Download Selected Separately
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="cta-row" style={{ justifyContent: 'flex-end', marginTop: '1.25rem' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setExtractModalOpen(false)}
+              >
+                Done
               </button>
             </div>
           </div>
