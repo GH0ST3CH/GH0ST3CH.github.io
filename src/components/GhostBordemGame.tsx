@@ -266,8 +266,7 @@ export const GhostBordemGame: React.FC<{ onClose?: () => void }> = ({ onClose })
 
   useEffect(() => {
     const img = new Image();
-    const base = import.meta.env.BASE_URL || '/';
-    img.src = `${base}ghost-runner.png`;
+    img.src = '/ghost-runner.png';
     spriteRef.current = img;
   }, []);
 
