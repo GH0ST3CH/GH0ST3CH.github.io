@@ -19,7 +19,7 @@ const PLAYER_H = 46;
 
 function getViewportCanvasSize() {
   if (typeof window !== 'undefined' && window.innerWidth <= 640) {
-    return { width: 390, height: 250 };
+    return { width: 360, height: 340 };
   }
   return { width: 680, height: 240 };
 }
