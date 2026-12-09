@@ -768,10 +768,8 @@ export const WebFlasherPage: React.FC = () => {
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                   {platformHint === 'realtek-amebad' ? (
                     <>
-                      No files loaded. For BW16, click <strong>Add Firmware</strong> and load{' '}
-                      <code>imgtool_flashloader_amebad.bin</code> (auto-tagged as{' '}
-                      <strong>AmebaD Flashloader</strong>) to run <strong>Full Erase</strong> or{' '}
-                      <strong>Flash Firmware</strong>.
+                      No firmware files loaded. You can run <strong>Full Erase</strong> right away
+                      without loading any files, or add <code>.bin</code> firmware images here to flash.
                     </>
                   ) : (
                     <>
