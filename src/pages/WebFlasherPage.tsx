@@ -71,6 +71,7 @@ export const WebFlasherPage: React.FC = () => {
   const [flashCompleteModal, setFlashCompleteModal] = useState<boolean>(false);
   const [noSerialGameChoice, setNoSerialGameChoice] = useState<'prompt' | 'playing' | 'dismissed'>('prompt');
   const [flashGameChoice, setFlashGameChoice] = useState<'prompt' | 'playing' | 'dismissed'>('prompt');
+  const [extractGameChoice, setExtractGameChoice] = useState<'prompt' | 'playing' | 'dismissed'>('prompt');
 
   const [extractStartHex, setExtractStartHex] = useState<string>('0x0');
   const [extractSizeHex, setExtractSizeHex] = useState<string>('0x400000');
@@ -492,6 +493,7 @@ export const WebFlasherPage: React.FC = () => {
     }
 
     setBusyOp('reading');
+    setExtractGameChoice((prev) => (prev === 'playing' ? 'playing' : 'prompt'));
     setExtractProgress({
       active: true,
       percent: 0,
@@ -1151,7 +1153,7 @@ export const WebFlasherPage: React.FC = () => {
               )}
             </div>
 
-            {/* 4. Extract Firmware from Chip (Espressif only) */}
+            {/* 4. Extract Flash from Chip (Espressif only) */}
             {platformHint === 'espressif' && (
             <div className="card">
               <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1230,6 +1232,54 @@ export const WebFlasherPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {hasWebSerial && (busyOp === 'reading' || extractGameChoice === 'playing') && (
+                <>
+                  {extractGameChoice === 'prompt' && (
+                    <div
+                      style={{
+                        marginTop: '1rem',
+                        padding: '0.8rem 0.95rem',
+                        borderRadius: '8px',
+                        background: 'rgba(52, 25, 94, 0.35)',
+                        border: '1px solid rgba(167, 139, 250, 0.35)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                        <Gamepad2 size={18} color="#c4b5fd" />
+                        <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                          Play <strong>GH0ST3CH&apos;s Bordem Game</strong> while extracting?
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => setExtractGameChoice('playing')}
+                        >
+                          Yes, Play
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setExtractGameChoice('dismissed')}
+                        >
+                          No Thanks
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {extractGameChoice === 'playing' && (
+                    <GhostBordemGame onClose={() => setExtractGameChoice('dismissed')} />
+                  )}
+                </>
+              )}
             </div>
             )}
           </div>
