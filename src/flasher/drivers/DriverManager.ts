@@ -9,6 +9,20 @@ import type {
 
 export type TargetPlatformHint = 'espressif' | 'realtek-amebad';
 
+function formatPortLabel(port: SerialPort): string {
+  try {
+    const info = port.getInfo();
+    if (info.usbVendorId !== undefined) {
+      const vid = info.usbVendorId.toString(16).padStart(4, '0');
+      const pid = (info.usbProductId || 0).toString(16).padStart(4, '0');
+      return `USB VID:0x${vid} PID:0x${pid}`;
+    }
+  } catch {
+    // ignore
+  }
+  return 'Web Serial Port';
+}
+
 export class DriverManager {
   private espDriver: EsptoolDriver | null = null;
   private amebaDriver: AmebaDSerialAdapter | null = null;
@@ -59,7 +73,7 @@ export class DriverManager {
           compatible: false,
           compatibilityReason:
             'Could not synchronize with Espressif ROM bootloader. Check USB cable (data lines), close other serial monitors, or hold BOOT while pressing EN/RST.',
-          portLabel: 'Web Serial Port',
+          portLabel: formatPortLabel(port),
           requiresManualBootloaderNote:
             'Manual Bootloader Entry: Hold the BOOT (GPIO0) button, press and release EN/RST, then release BOOT and reconnect.',
         };
@@ -88,7 +102,7 @@ export class DriverManager {
             compatible: true,
             compatibilityReason:
               'AmebaD UART download mode detected. Requires user-supplied imgtool_flashloader_amebad.bin and target image binaries.',
-            portLabel: 'Web Serial Port',
+            portLabel: formatPortLabel(port),
             requiresManualBootloaderNote:
               'Note: Standard AI-Thinker BW16 boards require D0/D1 UART wiring (or D0-D4 / D1-D5 bridge) and holding BURN while pressing RST.',
           };
@@ -115,7 +129,7 @@ export class DriverManager {
       compatible: false,
       compatibilityReason:
         'Target did not respond to the selected bootloader protocol. Flashing is disabled to prevent device damage.',
-      portLabel: 'Web Serial Port',
+      portLabel: formatPortLabel(port),
       requiresManualBootloaderNote:
         'Verify board is in Download/Bootloader mode (ESP32: hold BOOT + tap RST; BW16: hold BURN + tap RST on D0/D1 UART).',
     };
