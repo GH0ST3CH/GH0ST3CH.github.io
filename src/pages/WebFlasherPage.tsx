@@ -1444,10 +1444,13 @@ export const WebFlasherPage: React.FC = () => {
                 <Download size={18} color="#fb923c" />
                 4. Extract Flash from Chip
               </h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1rem' }}>
-                Extract a full flash backup, a Smart Merged firmware image (bootloader + partition
-                table + apps), or a custom hex range, with automatic partition splitting and ZIP
-                export.
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1rem', lineHeight: 1.5 }}>
+                <strong>Full Flash Dump</strong> backs up the entire chip—including all saved Wi-Fi
+                settings, presets, and stored files—and splits out every detected partition.{' '}
+                <strong>Smart Merged (Fast)</strong> extracts just the main program and boot setup so
+                it stays clean like stock firmware, unless you check the box below to also include
+                saved settings and files. <strong>Custom Range</strong> reads a specific hex address
+                and length.
               </p>
 
               <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '0.9rem' }}>
@@ -1497,11 +1500,7 @@ export const WebFlasherPage: React.FC = () => {
                     style={{ accentColor: '#fb923c', marginTop: '0.2rem' }}
                   />
                   <span>
-                    Include SPIFFS / LittleFS / NVS data partitions
-                    <br />
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Checked: includes NVS/SPIFFS/LittleFS in both the merged .bin and split list. Unchecked: app firmware only (no saved settings/filesystems).
-                    </span>
+                    Include SPIFFS / LittleFS / NVS data partitions (saved Wi-Fi settings, presets, and stored files)
                   </span>
                 </label>
               )}
