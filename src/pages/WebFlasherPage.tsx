@@ -341,7 +341,7 @@ export const WebFlasherPage: React.FC = () => {
     try {
       await driverRef.current.eraseAll((percent, status) => {
         setEraseProgress({ active: percent < 100, percent, status });
-      });
+      }, files);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       appendLog('error', `Full erase failed: ${msg}`);
@@ -862,7 +862,6 @@ export const WebFlasherPage: React.FC = () => {
                 3. Operations &amp; Progress
               </h2>
 
-              {platformHint === 'espressif' && (
               <label
                 style={{
                   display: 'flex',
@@ -889,7 +888,6 @@ export const WebFlasherPage: React.FC = () => {
                   </span>
                 </span>
               </label>
-              )}
 
               <div className="cta-row" style={{ justifyContent: 'flex-start', marginBottom: '1.25rem' }}>
                 <button
@@ -897,14 +895,13 @@ export const WebFlasherPage: React.FC = () => {
                   className="btn btn-primary"
                   disabled={!device.compatible || !validation.valid || isBusy}
                   onClick={() =>
-                    (platformHint === 'espressif' && eraseBeforeFlash) ? setConfirmModal('flash-erase') : executeFlash()
+                    eraseBeforeFlash ? setConfirmModal('flash-erase') : executeFlash()
                   }
                 >
                   <CheckCircle2 size={16} />
                   {busyOp === 'flashing' ? 'Flashing...' : 'Flash Firmware'}
                 </button>
 
-                {platformHint === 'espressif' && (
                 <button
                   type="button"
                   className="btn btn-danger"
@@ -914,7 +911,6 @@ export const WebFlasherPage: React.FC = () => {
                   <Trash2 size={16} />
                   {busyOp === 'erasing' ? 'Erasing...' : 'Full Erase'}
                 </button>
-                )}
 
                 <button
                   type="button"
@@ -928,7 +924,6 @@ export const WebFlasherPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                {platformHint === 'espressif' && (
                 <div className="progress-wrap">
                   <div className="progress-header">
                     <span>Erase Progress: {eraseProgress.status}</span>
@@ -941,7 +936,6 @@ export const WebFlasherPage: React.FC = () => {
                     />
                   </div>
                 </div>
-                )}
 
                 <div className="progress-wrap">
                   <div className="progress-header">
