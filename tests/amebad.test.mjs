@@ -39,8 +39,8 @@ test('buildAmebaDBlock constructs 1032-byte framed block with padding and checks
   assert.deepEqual(pkt.subarray(7, 10), chunk);
   assert.equal(pkt[10], 0xff); // padded
 
-  let expectedSum = 0;
-  for (let i = 7; i < 1031; i++) {
+  let expectedSum = 0xff;
+  for (let i = 0; i < 1031; i++) {
     expectedSum = (expectedSum + pkt[i]) & 0xff;
   }
   assert.equal(pkt[1031], expectedSum);
@@ -123,4 +123,8 @@ test('buildAmebaDEraseCommand encodes 24-bit flash offset and 4KB sector count',
   // 0x08106000 (OTA2) -> flash offset 0x106000, 4 KB -> 1 sector
   const ota2 = buildAmebaDEraseCommand(0x08106000, 4096);
   assert.deepEqual(Array.from(ota2), [AMEBAD_CMD_ERASE, 0x00, 0x60, 0x10, 0x01, 0x00]);
+
+  // 16 MB (0x1000000) -> 4096 sectors (0x1000)
+  const full16 = buildAmebaDEraseCommand(0x08000000, 0x1000000);
+  assert.deepEqual(Array.from(full16), [AMEBAD_CMD_ERASE, 0x00, 0x00, 0x00, 0x00, 0x10]);
 });
