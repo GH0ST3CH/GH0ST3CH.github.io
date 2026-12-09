@@ -156,16 +156,24 @@ export class EsptoolDriver {
       this.logger.log('warn', 'Could not read SPI Flash ID from hardware.');
     }
 
+    let cleanChipModel = chipName;
     let chipRevision = 'Not reported';
-    try {
-      if (chipObj && typeof chipObj.getChipRevision === 'function') {
-        const rev = await chipObj.getChipRevision(this.loader);
-        if (rev !== undefined && rev !== null) {
-          chipRevision = `v${rev}`;
+
+    const revMatch = chipName.match(/\s*\(revision\s+([^)]+)\)/i);
+    if (revMatch) {
+      chipRevision = revMatch[1].trim();
+      cleanChipModel = chipName.replace(/\s*\(revision\s+[^)]+\)/i, '').trim();
+    } else {
+      try {
+        if (chipObj && typeof chipObj.getChipRevision === 'function') {
+          const rev = await chipObj.getChipRevision(this.loader);
+          if (rev !== undefined && rev !== null) {
+            chipRevision = `v${rev}`;
+          }
         }
+      } catch {
+        chipRevision = 'Unavailable';
       }
-    } catch {
-      chipRevision = 'Unavailable';
     }
 
     const info = this.port.getInfo();
@@ -180,7 +188,7 @@ export class EsptoolDriver {
     return {
       connected: true,
       family: 'espressif',
-      chipModel: chipName,
+      chipModel: cleanChipModel,
       chipRevision,
       macAddress,
       psramLabel,
