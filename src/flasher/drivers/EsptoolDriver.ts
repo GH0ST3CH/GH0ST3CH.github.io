@@ -239,13 +239,6 @@ export class EsptoolDriver {
       'info',
       `Reading ${sizeBytes} bytes from flash starting at 0x${startAddress.toString(16)}...`
     );
-    const loaderRead = this.loader as unknown as {
-      readFlash: (
-        addr: number,
-        size: number,
-        onPacketReceived?: (packet: Uint8Array, progress: number, totalSize: number) => void
-      ) => Promise<Uint8Array>;
-    };
 
     // Read in 256 KB chunks (matching esptool.py's 64 * 4 KB inflight window) and
     // throttle UI progress updates so React re-renders never stall the Web Serial reader.
@@ -262,7 +255,14 @@ export class EsptoolDriver {
 
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         try {
-          const read = await loaderRead.readFlash(
+          const activeLoader = this.loader as unknown as {
+            readFlash: (
+              addr: number,
+              size: number,
+              onPacketReceived?: (packet: Uint8Array, progress: number, totalSize: number) => void
+            ) => Promise<Uint8Array>;
+          };
+          const read = await activeLoader.readFlash(
             chunkAddress,
             chunkSize,
             (_packet: Uint8Array, progress: number) => {
@@ -282,15 +282,15 @@ export class EsptoolDriver {
           break;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          if (!this.port.readable) {
-            throw new Error('USB serial port disconnected during flash read. Check cable/power and reconnect.');
-          }
           if (attempt < MAX_RETRIES) {
+            const pct = Math.round((offset / sizeBytes) * 100);
             this.logger.log(
               'warn',
-              `Read chunk at 0x${chunkAddress.toString(16)} failed (${msg}). Retrying (${attempt}/${MAX_RETRIES})...`
+              `Read chunk at 0x${chunkAddress.toString(16)} (${pct}%) failed (${msg}). Reconnecting and resuming (${attempt}/${MAX_RETRIES})...`
             );
-            await new Promise((resolve) => setTimeout(resolve, 500));
+            await this.disconnect();
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            await this.connect(this.currentBaudRate);
           } else {
             throw err;
           }
