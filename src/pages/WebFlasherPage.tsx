@@ -98,6 +98,37 @@ export const WebFlasherPage: React.FC = () => {
     totalBytes: 0,
     status: 'Idle',
   });
+  const [verifyProgress, setVerifyProgress] = useState<{
+    active: boolean;
+    percent: number;
+    status: string;
+  }>({
+    active: false,
+    percent: 0,
+    status: 'Idle',
+  });
+
+  const resetAllProgress = () => {
+    setEraseProgress({ active: false, percent: 0, status: 'Idle' });
+    setFlashProgress({
+      active: false,
+      percent: 0,
+      currentFile: '—',
+      fileIndex: 0,
+      totalFiles: 0,
+      writtenBytes: 0,
+      totalBytes: 0,
+      status: 'Idle',
+    });
+    setVerifyProgress({ active: false, percent: 0, status: 'Idle' });
+    setExtractProgress({
+      active: false,
+      percent: 0,
+      readBytes: 0,
+      totalBytes: 0,
+      status: 'Idle',
+    });
+  };
 
   const [terminalLogs, setTerminalLogs] = useState<TerminalEntry[]>([
     {
@@ -155,8 +186,10 @@ export const WebFlasherPage: React.FC = () => {
 
       port.addEventListener('disconnect', () => {
         appendLog('error', 'Serial device disconnected unexpectedly.');
+        driverRef.current = null;
         setDevice(INITIAL_DEVICE);
         setBusyOp('idle');
+        resetAllProgress();
       });
 
       const manager = new DriverManager({
@@ -261,6 +294,7 @@ export const WebFlasherPage: React.FC = () => {
     await driverRef.current?.disconnect();
     driverRef.current = null;
     setDevice(INITIAL_DEVICE);
+    resetAllProgress();
     appendLog('info', 'Serial port disconnected.');
   };
 
@@ -371,6 +405,11 @@ export const WebFlasherPage: React.FC = () => {
       totalBytes: files[0]?.sizeBytes || 0,
       status: 'Initializing flash write...',
     });
+    setVerifyProgress({
+      active: false,
+      percent: 0,
+      status: 'Waiting for flash write...',
+    });
 
     try {
       await driverRef.current.flashFiles(
@@ -392,6 +431,13 @@ export const WebFlasherPage: React.FC = () => {
             totalBytes: total,
             status: `Writing ${fileEntry ? fileEntry.fileName : 'firmware'} (${pct}%)`,
           });
+          if (fileIndex === files.length - 1 && total > 0 && written >= total) {
+            setVerifyProgress({
+              active: true,
+              percent: 50,
+              status: 'Verifying MD5 checksum on chip — do not unplug...',
+            });
+          }
         },
         amebaEraseSizeBytes
       );
@@ -400,8 +446,13 @@ export const WebFlasherPage: React.FC = () => {
         ...prev,
         active: false,
         percent: 100,
-        status: 'Flash & verification complete',
+        status: 'Flash write complete',
       }));
+      setVerifyProgress({
+        active: false,
+        percent: 100,
+        status: 'MD5 verified — safe to unplug',
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       appendLog('error', `Flash failed: ${msg}`);
@@ -410,6 +461,11 @@ export const WebFlasherPage: React.FC = () => {
         active: false,
         status: 'Flash failed — see terminal',
       }));
+      setVerifyProgress({
+        active: false,
+        percent: 0,
+        status: 'Verification failed — see terminal',
+      });
     } finally {
       setBusyOp('idle');
     }
@@ -978,6 +1034,19 @@ export const WebFlasherPage: React.FC = () => {
                     <div
                       className="progress-fill green"
                       style={{ width: `${flashProgress.percent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="progress-wrap">
+                  <div className="progress-header">
+                    <span>MD5 Verification: {verifyProgress.status}</span>
+                    <span>{verifyProgress.percent}%</span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${verifyProgress.percent}%` }}
                     />
                   </div>
                 </div>
