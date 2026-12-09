@@ -155,7 +155,7 @@ export const HomePage: React.FC = () => {
               onClick={() => navigate('/repair')}
             >
               <Wrench size={17} />
-              Request Repair
+              Request Form
             </button>
             <a
               href={siteConfig.shopUrl}

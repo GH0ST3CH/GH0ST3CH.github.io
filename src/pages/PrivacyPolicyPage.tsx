@@ -16,7 +16,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           identifiers, or firmware files are collected or transmitted to our servers.
         </p>
         <p>
-          When you voluntarily submit the <strong>Repair &amp; Modifications</strong> request form,
+          When you voluntarily submit the <strong>Service Request Form</strong> request form,
           we collect only the details you provide: your name, email address, optional phone number,
           preferred contact method, device details, requested services, problem description, and any
           optional reference image you attach.

@@ -133,9 +133,9 @@ export const RepairPage: React.FC = () => {
       <div className="container" style={{ maxWidth: '880px' }}>
         <div className="section-header" style={{ marginBottom: '1.25rem' }}>
           <HeroLogo size={140} />
-          <h1 className="section-title">Repair &amp; Hardware Modifications</h1>
+          <h1 className="section-title">Service Request Form</h1>
           <p className="section-subtitle">
-            Complete the form below to generate your repair request and open it in your email app.
+            Complete the form below to generate your service request form and open it in your email app.
             You can attach photos of the device directly in the email before sending.
           </p>
         </div>
