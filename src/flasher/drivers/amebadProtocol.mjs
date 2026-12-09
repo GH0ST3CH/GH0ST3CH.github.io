@@ -38,8 +38,9 @@ export function buildAmebaDBlock(blockNumber, address, payloadChunk) {
   const copyLen = Math.min(payloadChunk.length, AMEBAD_BLOCK_SIZE);
   packet.set(payloadChunk.subarray(0, copyLen), 7);
 
-  let sum = 0;
-  for (let i = 7; i < 1031; i++) {
+  // Realtek uint8_checksum: start at 0xFF and sum bytes 0..1030 (includes address bytes 3..6)
+  let sum = 0xff;
+  for (let i = 0; i < 1031; i++) {
     sum = (sum + packet[i]) & 0xff;
   }
   packet[1031] = sum;
@@ -187,11 +188,20 @@ export class AmebaDSerialAdapter {
       let acked = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         await this.writeBytes(packet);
-        const resp = await this.readBytesWithTimeout(2000, 1);
-        if (resp.length > 0 && resp[0] === AMEBAD_ACK) {
-          acked = true;
-          break;
+        const deadline = Date.now() + 2500;
+        while (Date.now() < deadline) {
+          const resp = await this.readBytesWithTimeout(Math.max(150, deadline - Date.now()), 1);
+          if (resp.length === 0) break;
+          if (resp.includes(AMEBAD_ACK)) {
+            acked = true;
+            break;
+          }
+          // Ignore stale 0x15 NAK heartbeat bytes already in flight before this block
+          if (!resp.every((b) => b === AMEBAD_NAK)) {
+            break;
+          }
         }
+        if (acked) break;
         this.logger.log('warn', `Block ${idx + 1}/${totalBlocks} retry (${attempt + 1}/3)...`);
       }
 
@@ -220,7 +230,7 @@ export class AmebaDSerialAdapter {
     this.logger.log('info', 'Initializing SPI flash controller (CMD_FLASH_MODE 0x26)...');
     await this.writeBytes(new Uint8Array([AMEBAD_CMD_FLASH_MODE, 0x01, 0x01, 0x00]));
     const modeAck = await this.readBytesWithTimeout(2000, 1);
-    if (modeAck.length === 0 || (modeAck[0] !== AMEBAD_ACK && modeAck[0] !== AMEBAD_NAK)) {
+    if (modeAck.length === 0 || (!modeAck.includes(AMEBAD_ACK) && !modeAck.includes(AMEBAD_NAK))) {
       throw new Error('AmebaD flash controller initialization (0x26) was not acknowledged.');
     }
   }
@@ -249,7 +259,7 @@ export class AmebaDSerialAdapter {
 
       await this.writeBytes(cmd);
       const ack = await this.readBytesWithTimeout(8000, 1);
-      if (ack.length === 0 || (ack[0] !== AMEBAD_ACK && ack[0] !== AMEBAD_NAK)) {
+      if (ack.length === 0 || (!ack.includes(AMEBAD_ACK) && !ack.includes(AMEBAD_NAK))) {
         throw new Error(
           `AmebaD erase failed at offset 0x${offset.toString(16)} (no ACK received).`
         );
