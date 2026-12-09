@@ -247,9 +247,9 @@ export class EsptoolDriver {
       ) => Promise<Uint8Array>;
     };
 
-    // Read in 64 KB chunks with per-chunk retry to prevent esptool-js from
-    // stalling or desyncing on the final SLIP frame during multi-MB reads.
-    const CHUNK_SIZE = 0x10000;
+    // Read in 1 MB chunks (16 round-trips for 16 MB instead of 256) so esptool-js 0.7.1
+    // stays fast while still recovering from transient serial errors with per-chunk retry.
+    const CHUNK_SIZE = 0x100000;
     const MAX_RETRIES = 3;
     const result = new Uint8Array(sizeBytes);
     let offset = 0;
@@ -277,12 +277,19 @@ export class EsptoolDriver {
           break;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          if (!this.port.readable) {
+            throw new Error('USB serial port disconnected during flash read. Check cable/power and reconnect.');
+          }
           if (attempt < MAX_RETRIES) {
             this.logger.log(
               'warn',
               `Read chunk at 0x${chunkAddress.toString(16)} failed (${msg}). Retrying (${attempt}/${MAX_RETRIES})...`
             );
-            await new Promise((resolve) => setTimeout(resolve, 150));
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            if (this.currentBaudRate > 460800) {
+              this.logger.log('info', 'Stepping down baud rate to 460800 bps for read stability...');
+              await this.changeBaudRate(460800);
+            }
           } else {
             throw err;
           }
