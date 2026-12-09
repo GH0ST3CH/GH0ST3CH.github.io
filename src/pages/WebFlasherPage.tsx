@@ -640,6 +640,23 @@ export const WebFlasherPage: React.FC = () => {
                 )}
               </div>
 
+              {platformHint === 'realtek-amebad' && (
+                <p
+                  style={{
+                    fontSize: '0.82rem',
+                    color: 'var(--text-muted)',
+                    marginTop: '-0.35rem',
+                    marginBottom: '1rem',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <strong>How Read MAC works:</strong> Click <strong>Read MAC (Normal Boot)</strong> while your BW16 is
+                  booted normally (not holding BURN). It opens the serial port at 115200 bps, pulses RTS (or tap{' '}
+                  <strong>RST</strong> when prompted), and listens for boot logs or <code>ATW?</code> /{' '}
+                  <code>AT+WGETMAC?</code> responses to extract your Wi-Fi and BLE MAC addresses.
+                </p>
+              )}
+
               <div className="info-grid">
                 <div className="info-item">
                   <div className="info-label">Detected Chip</div>
@@ -649,18 +666,22 @@ export const WebFlasherPage: React.FC = () => {
                   <div className="info-label">Chip Revision</div>
                   <div className="info-value">{device.chipRevision}</div>
                 </div>
-                <div className="info-item">
-                  <div className="info-label">Flash Size</div>
-                  <div className="info-value">{device.flashSizeLabel}</div>
-                </div>
+                {platformHint !== 'realtek-amebad' && (
+                  <div className="info-item">
+                    <div className="info-label">Flash Size</div>
+                    <div className="info-value">{device.flashSizeLabel}</div>
+                  </div>
+                )}
                 <div className="info-item">
                   <div className="info-label">MAC Address</div>
                   <div className="info-value">{device.macAddress}</div>
                 </div>
-                <div className="info-item">
-                  <div className="info-label">PSRAM</div>
-                  <div className="info-value">{device.psramLabel}</div>
-                </div>
+                {platformHint !== 'realtek-amebad' && (
+                  <div className="info-item">
+                    <div className="info-label">PSRAM</div>
+                    <div className="info-value">{device.psramLabel}</div>
+                  </div>
+                )}
                 <div className="info-item">
                   <div className="info-label">Bootloader Status</div>
                   <div className="info-value">{device.bootloaderStatus}</div>
