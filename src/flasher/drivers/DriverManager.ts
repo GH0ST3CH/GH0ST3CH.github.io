@@ -29,6 +29,7 @@ export class DriverManager {
   private activeFamily: ChipFamily = 'unsupported';
   private port: SerialPort | null = null;
   private logger: FlasherLogger;
+  private cachedAmebaFlashloader: Uint8Array | null = null;
 
   constructor(logger: FlasherLogger) {
     this.logger = logger;
@@ -101,7 +102,7 @@ export class DriverManager {
             currentBaudRate: 115200,
             compatible: true,
             compatibilityReason:
-              'AmebaD UART download mode detected. Requires user-supplied imgtool_flashloader_amebad.bin and target image binaries.',
+              'AmebaD UART download mode detected. Ready for Full Erase or firmware flashing.',
             portLabel: formatPortLabel(port),
             requiresManualBootloaderNote:
               'Note: Standard AI-Thinker BW16 boards require D0/D1 UART wiring (or D0-D4 / D1-D5 bridge) and holding BURN while pressing RST.',
@@ -149,24 +150,56 @@ export class DriverManager {
     throw new Error('Baud rate change not supported for current device.');
   }
 
+
+  private async resolveAmebaFlashloaderData(files?: FirmwareFileEntry[]): Promise<Uint8Array> {
+    const manual = files?.find((f) => f.role === 'flashloader');
+    if (manual) {
+      return manual.data;
+    }
+    if (this.cachedAmebaFlashloader) {
+      return this.cachedAmebaFlashloader;
+    }
+
+    const sources = [
+      '/imgtool_flashloader_amebad.bin',
+      'https://raw.githubusercontent.com/Seeed-Studio/ambd_flash_tool/master/imgtool_flashloader_amebad.bin',
+    ];
+
+    for (const url of sources) {
+      try {
+        this.logger.log('info', `Fetching AmebaD SRAM flashloader (${url})...`);
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          if (buf.length > 1024) {
+            this.cachedAmebaFlashloader = buf;
+            return buf;
+          }
+        }
+      } catch {
+        // Try next source
+      }
+    }
+
+    throw new Error(
+      'Could not automatically fetch imgtool_flashloader_amebad.bin. Check your internet connection or load it manually in Section 2.'
+    );
+  }
+
   async eraseAll(
     onProgress?: (percent: number, status: string) => void,
-    files?: FirmwareFileEntry[]
+    files?: FirmwareFileEntry[],
+    eraseSizeBytes: number = AMEBAD_DEFAULT_FLASH_SIZE
   ): Promise<void> {
     if (this.activeFamily === 'espressif' && this.espDriver) {
       return this.espDriver.eraseAll(onProgress);
     }
     if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
-      const flashloader = files?.find((f) => f.role === 'flashloader');
-      if (!flashloader) {
-        throw new Error(
-          'BW16 Full Erase requires imgtool_flashloader_amebad.bin (marked as Flashloader) loaded in Section 2.'
-        );
-      }
+      const flashloaderData = await this.resolveAmebaFlashloaderData(files);
       return this.amebaDriver.eraseFlashRange(
-        flashloader.data,
+        flashloaderData,
         0,
-        AMEBAD_DEFAULT_FLASH_SIZE,
+        eraseSizeBytes,
         onProgress
       );
     }
@@ -189,30 +222,27 @@ export class DriverManager {
   async flashFiles(
     files: FirmwareFileEntry[],
     eraseBeforeFlash: boolean,
-    onProgress: (fileIndex: number, written: number, total: number) => void
+    onProgress: (fileIndex: number, written: number, total: number) => void,
+    eraseSizeBytes: number = AMEBAD_DEFAULT_FLASH_SIZE
   ): Promise<void> {
     if (this.activeFamily === 'espressif' && this.espDriver) {
       return this.espDriver.flashFiles(files, eraseBeforeFlash, onProgress);
     }
     if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
-      const flashloader = files.find((f) => f.role === 'flashloader');
       const images = files.filter((f) => f.role !== 'flashloader');
-      if (!flashloader) {
-        throw new Error(
-          'Realtek BW16 / AmebaD requires imgtool_flashloader_amebad.bin (marked as Flashloader) before writing flash images.'
-        );
-      }
+      const flashloaderData = await this.resolveAmebaFlashloaderData(files);
       if (eraseBeforeFlash) {
-        this.logger.log('info', 'Running full BW16 flash erase (2 MB) before writing...');
+        const mb = Math.round(eraseSizeBytes / (1024 * 1024));
+        this.logger.log('info', `Running full BW16 flash erase (${mb} MB) before writing...`);
         await this.amebaDriver.eraseFlashRange(
-          flashloader.data,
+          flashloaderData,
           0,
-          AMEBAD_DEFAULT_FLASH_SIZE
+          eraseSizeBytes
         );
       } else {
-        this.logger.log('info', `Uploading AmebaD flashloader (${flashloader.fileName})...`);
+        this.logger.log('info', 'Uploading AmebaD SRAM flashloader...');
         await this.amebaDriver.initFlashloader(
-          flashloader.data,
+          flashloaderData,
           (w: number, t: number) => onProgress(0, w, t)
         );
       }
