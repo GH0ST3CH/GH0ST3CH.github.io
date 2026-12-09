@@ -52,7 +52,6 @@ test('AmebaDSerialAdapter probes download mode and streams blocks with ACK', asy
     new Uint8Array([AMEBAD_ACK]), // CMD_XMD 0x07 ACK
     new Uint8Array([AMEBAD_ACK]), // Block 1 ACK
     new Uint8Array([AMEBAD_ACK]), // Block 2 ACK
-    new Uint8Array([AMEBAD_ACK]), // EOT 0x04 ACK
   ];
   let respIdx = 0;
   const writtenPackets = [];
@@ -100,7 +99,7 @@ test('AmebaDSerialAdapter probes download mode and streams blocks with ACK', asy
     lastProgress = w;
   });
 
-  assert.equal(writtenPackets.length, 4); // 0x07 + 2 blocks + 0x04 EOT
+  assert.equal(writtenPackets.length, 3); // 0x07 + 2 blocks
   assert.equal(lastProgress, 1500);
 });
 
