@@ -1,5 +1,5 @@
 import { EsptoolDriver } from './EsptoolDriver';
-import { AmebaDSerialAdapter } from './amebadProtocol.mjs';
+import { AmebaDSerialAdapter, parseAmebaNormalBootOutput } from './amebadProtocol.mjs';
 import type {
   ChipFamily,
   DeviceInfo,
@@ -239,4 +239,111 @@ export class DriverManager {
     }
     this.activeFamily = 'unsupported';
   }
+}
+
+export async function readAmebaNormalBootMac(
+  port: SerialPort,
+  logger: FlasherLogger
+): Promise<{ wifiMac: string | null; bleMac: string | null; portLabel: string }> {
+  const portLabel = formatPortLabel(port);
+  if (port.readable || port.writable) {
+    try {
+      await port.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  await port.open({ baudRate: 115200 });
+  logger.log(
+    'info',
+    'Opened serial port at 115200 bps for Normal-Boot MAC read. Tap RST (without holding BURN) if your board does not auto-reset...'
+  );
+
+  let buffer = '';
+  let wifiMac: string | null = null;
+  let bleMac: string | null = null;
+
+  const reader = port.readable ? port.readable.getReader() : null;
+  const writer = port.writable ? port.writable.getWriter() : null;
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+
+  try {
+    // Pulse RTS briefly to trigger reset on auto-reset BW16-TypeC boards
+    if (typeof port.setSignals === 'function') {
+      try {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await new Promise((r) => setTimeout(r, 80));
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      } catch {
+        // ignore if signals unsupported
+      }
+    }
+
+    const startTime = Date.now();
+    let sentAtQuery = false;
+
+    const readLoop = async () => {
+      if (!reader) return;
+      while (Date.now() - startTime < 3600) {
+        const elapsed = Date.now() - startTime;
+        if (!sentAtQuery && elapsed >= 650 && writer) {
+          sentAtQuery = true;
+          try {
+            await writer.write(encoder.encode('\r\nATW?\r\n'));
+            await new Promise((r) => setTimeout(r, 120));
+            await writer.write(encoder.encode('AT+WGETMAC?\r\n'));
+          } catch {
+            // ignore write errors
+          }
+        }
+
+        const timeoutPromise = new Promise<{ value?: Uint8Array; done: boolean }>((resolve) =>
+          setTimeout(() => resolve({ done: false, value: undefined }), 250)
+        );
+        const result = await Promise.race([reader.read(), timeoutPromise]);
+        if (result.done) break;
+        if (result.value && result.value.length > 0) {
+          const chunk = decoder.decode(result.value, { stream: true });
+          buffer += chunk;
+          const parsed = parseAmebaNormalBootOutput(buffer);
+          if (parsed.wifiMac) wifiMac = parsed.wifiMac;
+          if (parsed.bleMac) bleMac = parsed.bleMac;
+          if (wifiMac && bleMac) {
+            break;
+          }
+        }
+      }
+    };
+
+    await readLoop();
+  } finally {
+    if (reader) {
+      try {
+        await reader.cancel();
+      } catch {
+        // ignore
+      }
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore
+      }
+    }
+    if (writer) {
+      try {
+        writer.releaseLock();
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      await port.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  return { wifiMac, bleMac, portLabel };
 }

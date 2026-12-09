@@ -24,18 +24,15 @@ export function buildAmebaDBlock(blockNumber, address, payloadChunk) {
   packet[1] = blockNumber & 0xff;
   packet[2] = (~blockNumber) & 0xff;
 
-  // 4-byte little-endian flash/RAM target address
   packet[3] = address & 0xff;
   packet[4] = (address >>> 8) & 0xff;
   packet[5] = (address >>> 16) & 0xff;
   packet[6] = (address >>> 24) & 0xff;
 
-  // Fill 1024-byte payload area with 0xFF, then copy chunk
   packet.fill(0xff, 7, 1031);
   const copyLen = Math.min(payloadChunk.length, AMEBAD_BLOCK_SIZE);
   packet.set(payloadChunk.subarray(0, copyLen), 7);
 
-  // 8-bit sum checksum over payload bytes
   let sum = 0;
   for (let i = 7; i < 1031; i++) {
     sum = (sum + packet[i]) & 0xff;
@@ -45,11 +42,6 @@ export function buildAmebaDBlock(blockNumber, address, payloadChunk) {
   return packet;
 }
 
-/**
- * Checks whether a buffer of bytes received from UART at 115200 baud
- * indicates an AmebaD (RTL8720DN / BW16) ROM bootloader in download mode
- * (repeated 0x15 NAK bytes).
- */
 export function detectAmebaDNakStream(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 2) return false;
   let nakCount = 0;
@@ -61,9 +53,6 @@ export function detectAmebaDNakStream(bytes) {
   return nakCount >= 2;
 }
 
-/**
- * Builds the 2-byte baud-rate negotiation frame [0x05, speedCode].
- */
 export function buildBaudNegotiationFrame(baudRate) {
   const code = AMEBAD_BAUD_CODES[baudRate];
   if (code === undefined) {
@@ -72,9 +61,12 @@ export function buildBaudNegotiationFrame(baudRate) {
   return new Uint8Array([AMEBAD_ENQ, code]);
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Realtek AmebaD / BW16 Web Serial adapter.
- * Uses the UART download protocol documented for RTL8720DN.
  */
 export class AmebaDSerialAdapter {
   constructor(port, logger) {
@@ -98,6 +90,21 @@ export class AmebaDSerialAdapter {
         // Ignore close errors if port already disconnected
       }
       this.isOpen = false;
+    }
+  }
+
+  async attemptAutoDownloadMode() {
+    if (typeof this.port.setSignals !== 'function') return;
+    try {
+      this.logger.log('info', 'Attempting BW16 / AmebaD DTR/RTS auto-download reset sequence...');
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await sleep(80);
+      await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
+      await sleep(120);
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await sleep(80);
+    } catch {
+      // Some USB-UART adapters do not expose setSignals
     }
   }
 
@@ -132,10 +139,8 @@ export class AmebaDSerialAdapter {
     }
   }
 
-  /**
-   * Probes for AmebaD ROM download mode (0x15 NAK heartbeat at 115200).
-   */
   async probeDownloadMode() {
+    await this.attemptAutoDownloadMode();
     this.logger.log('info', 'Probing for Realtek AmebaD (BW16 / RTL8720DN) UART download heartbeat (0x15)...');
     const sample = await this.readBytesWithTimeout(1800, 3);
     if (detectAmebaDNakStream(sample)) {
@@ -144,14 +149,11 @@ export class AmebaDSerialAdapter {
     }
     this.logger.log(
       'warn',
-      'No AmebaD 0x15 download heartbeat detected. Standard BW16 boards require manual Download Mode (hold BURN, press RST, release BURN) and D0/D1 UART connection.'
+      'No AmebaD 0x15 download heartbeat detected. Standard AI-Thinker BW16 boards lack auto-reset hardware and require holding BURN while pressing RST on D0/D1 UART.'
     );
     return false;
   }
 
-  /**
-   * Streams a binary image to AmebaD using 1024-byte framed blocks.
-   */
   async sendImageBlocks(imageData, baseAddress, onProgress) {
     const totalBytes = imageData.length;
     const totalBlocks = Math.ceil(totalBytes / AMEBAD_BLOCK_SIZE);
@@ -183,4 +185,36 @@ export class AmebaDSerialAdapter {
       }
     }
   }
+}
+
+export function normalizeMacAddress(raw) {
+  const hex = String(raw || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  if (hex.length !== 12) return null;
+  return hex.match(/.{2}/g).join(':');
+}
+
+export function parseAmebaNormalBootOutput(text) {
+  const src = String(text || '');
+  let wifiMac = null;
+  let bleMac = null;
+
+  const wifiMatch = src.match(/wifi_mac\s*[:=]\s*([0-9a-fA-F:-]{12,17})/i);
+  if (wifiMatch) {
+    wifiMac = normalizeMacAddress(wifiMatch[1]);
+  }
+
+  const bleMatch = src.match(/ble_mac\s*[:=]\s*([0-9a-fA-F:-]{12,17})/i);
+  if (bleMatch) {
+    bleMac = normalizeMacAddress(bleMatch[1]);
+  }
+
+  if (!wifiMac) {
+    // Match ATW? output or generic colon-separated MAC in boot/AT log
+    const colonMac = src.match(/\b([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})\b/);
+    if (colonMac) {
+      wifiMac = normalizeMacAddress(colonMac[1]);
+    }
+  }
+
+  return { wifiMac, bleMac };
 }

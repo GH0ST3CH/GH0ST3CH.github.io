@@ -30,3 +30,9 @@ export class AmebaDSerialAdapter {
     onProgress?: (written: number, total: number) => void
   ): Promise<void>;
 }
+
+export function normalizeMacAddress(raw: string): string | null;
+export function parseAmebaNormalBootOutput(text: string): {
+  wifiMac: string | null;
+  bleMac: string | null;
+};
