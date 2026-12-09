@@ -35,4 +35,5 @@ export function normalizeMacAddress(raw: string): string | null;
 export function parseAmebaNormalBootOutput(text: string): {
   wifiMac: string | null;
   bleMac: string | null;
+  arch: string | null;
 };

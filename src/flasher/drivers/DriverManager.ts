@@ -93,7 +93,7 @@ export class DriverManager {
             family: 'realtek-amebad',
             chipModel: 'Realtek RTL8720DN (AmebaD / BW16)',
             chipRevision: 'AmebaD',
-            macAddress: 'Not Reported by ROM Bootloader',
+            macAddress: 'Run "Read MAC (Normal Boot)"',
             psramLabel: 'Not Reported by ROM Bootloader',
             flashSizeBytes: null,
             flashSizeLabel: 'Not Reported by ROM Bootloader',
@@ -244,7 +244,7 @@ export class DriverManager {
 export async function readAmebaNormalBootMac(
   port: SerialPort,
   logger: FlasherLogger
-): Promise<{ wifiMac: string | null; bleMac: string | null; portLabel: string }> {
+): Promise<{ wifiMac: string | null; bleMac: string | null; arch: string | null; portLabel: string }> {
   const portLabel = formatPortLabel(port);
   if (port.readable || port.writable) {
     try {
@@ -263,6 +263,7 @@ export async function readAmebaNormalBootMac(
   let buffer = '';
   let wifiMac: string | null = null;
   let bleMac: string | null = null;
+  let arch: string | null = null;
 
   const reader = port.readable ? port.readable.getReader() : null;
   const writer = port.writable ? port.writable.getWriter() : null;
@@ -310,6 +311,7 @@ export async function readAmebaNormalBootMac(
           const parsed = parseAmebaNormalBootOutput(buffer);
           if (parsed.wifiMac) wifiMac = parsed.wifiMac;
           if (parsed.bleMac) bleMac = parsed.bleMac;
+          if (parsed.arch) arch = parsed.arch;
           if (wifiMac && bleMac) {
             break;
           }
@@ -345,5 +347,5 @@ export async function readAmebaNormalBootMac(
     }
   }
 
-  return { wifiMac, bleMac, portLabel };
+  return { wifiMac, bleMac, arch, portLabel };
 }

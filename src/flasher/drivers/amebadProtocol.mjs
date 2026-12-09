@@ -197,6 +197,12 @@ export function parseAmebaNormalBootOutput(text) {
   const src = String(text || '');
   let wifiMac = null;
   let bleMac = null;
+  let arch = null;
+
+  const archMatch = src.match(/arch\s*[:=]\s*([A-Za-z0-9_-]+)/i);
+  if (archMatch) {
+    arch = archMatch[1].toUpperCase();
+  }
 
   const wifiMatch = src.match(/wifi_mac\s*[:=]\s*([0-9a-fA-F:-]{12,17})/i);
   if (wifiMatch) {
@@ -216,5 +222,5 @@ export function parseAmebaNormalBootOutput(text) {
     }
   }
 
-  return { wifiMac, bleMac };
+  return { wifiMac, bleMac, arch };
 }
