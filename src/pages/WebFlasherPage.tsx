@@ -806,7 +806,7 @@ export const WebFlasherPage: React.FC = () => {
 
       const stages =
         extractMode === 'full'
-          ? parseExtractedStagesFromBuffer(data, data.length, safeChip, extractIncludeFs)
+          ? parseExtractedStagesFromBuffer(data, data.length, safeChip, true)
           : [];
       const filename = `${safeChip}_0x${startAddr.toString(16)}_${formatBytes(data.length).replace(/\s+/g, '')}.bin`;
       openExtractResults({ mode: extractMode, filename, bytes: data, stages });
@@ -1477,7 +1477,7 @@ export const WebFlasherPage: React.FC = () => {
                 </button>
               </div>
 
-              {(extractMode === 'smart' || extractMode === 'full') && (
+              {extractMode === 'smart' && (
                 <label
                   style={{
                     display: 'flex',
@@ -1497,14 +1497,10 @@ export const WebFlasherPage: React.FC = () => {
                     style={{ accentColor: '#fb923c', marginTop: '0.2rem' }}
                   />
                   <span>
-                    {extractMode === 'full'
-                      ? 'Include SPIFFS / LittleFS / NVS in split partition list'
-                      : 'Include SPIFFS / LittleFS / NVS data partitions'}
+                    Include SPIFFS / LittleFS / NVS data partitions
                     <br />
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {extractMode === 'full'
-                        ? 'Full Flash Dump always reads the entire chip (including all data partitions); this only includes or hides them in the split partition list.'
-                        : 'Uncheck to skip reading NVS/SPIFFS/LittleFS (app firmware only).'}
+                      Checked: includes NVS/SPIFFS/LittleFS in both the merged .bin and split list. Unchecked: app firmware only (no saved settings/filesystems).
                     </span>
                   </span>
                 </label>
