@@ -20,6 +20,7 @@ import { HeroLogo } from '../components/HeroLogo';
 import { GhostBordemGame } from '../components/GhostBordemGame';
 import { DriverManager, readAmebaNormalBootMac, TargetPlatformHint } from '../flasher/drivers/DriverManager';
 import { formatBytes, parseHexOffset, validateFirmwareFiles } from '../flasher/firmwareValidator.mjs';
+import { requestUsbSerialPort, useWebUsbSerial } from '../flasher/webusbSerial.mjs';
 import {
   buildMergedFirmwareBuffer,
   buildStoreZipBlob,
@@ -64,8 +65,12 @@ function nowTimestamp(): string {
 
 export const WebFlasherPage: React.FC = () => {
   const isSecure = typeof window !== 'undefined' && window.isSecureContext;
-  const hasWebSerial =
+  const hasNativeSerial =
     typeof navigator !== 'undefined' && 'serial' in navigator && isSecure;
+  const hasWebUsb =
+    typeof navigator !== 'undefined' && 'usb' in navigator && isSecure;
+  const usingWebUsb = isSecure && useWebUsbSerial();
+  const hasWebSerial = hasNativeSerial || hasWebUsb;
 
   const [platformHint, setPlatformHint] = useState<TargetPlatformHint>('espressif');
   const [selectedBaud, setSelectedBaud] = useState<number>(115200);
@@ -209,8 +214,15 @@ export const WebFlasherPage: React.FC = () => {
     if (!hasWebSerial || busyOp !== 'idle') return;
     setBusyOp('connecting');
     try {
-      appendLog('info', 'Requesting Web Serial port permission from browser...');
-      const port = await navigator.serial.requestPort();
+      appendLog(
+        'info',
+        usingWebUsb
+          ? 'Requesting Android / WebUSB OTG serial device...'
+          : 'Requesting Web Serial port permission from browser...'
+      );
+      const port = usingWebUsb
+        ? await requestUsbSerialPort()
+        : await navigator.serial.requestPort();
       lastPortRef.current = port;
 
       port.addEventListener('disconnect', () => {
@@ -269,7 +281,7 @@ export const WebFlasherPage: React.FC = () => {
           bootloaderStatus: 'Disconnected for Normal-Boot Read',
         }));
       }
-      const port = lastPortRef.current ?? (await navigator.serial.requestPort());
+      const port = lastPortRef.current ?? (usingWebUsb ? await requestUsbSerialPort() : await navigator.serial.requestPort());
       lastPortRef.current = port;
 
       const result = await readAmebaNormalBootMac(port, {
@@ -882,7 +894,7 @@ export const WebFlasherPage: React.FC = () => {
                   <strong>Web Serial API Unavailable:</strong>{' '}
                   {!isSecure
                     ? 'Web Serial requires a secure HTTPS context.'
-                    : 'Your current browser does not expose the Web Serial API. Please use a browser with Web Serial support such as Google Chrome (v89+) or Microsoft Edge (v89+).'}
+                    : 'Your current browser does not expose the Web Serial or WebUSB API. Please use Google Chrome or Microsoft Edge on desktop, or Chrome on Android with a USB-OTG adapter.'}
                 </div>
               </div>
 
