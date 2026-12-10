@@ -37,4 +37,8 @@ interface Serial extends EventTarget {
 
 interface Navigator {
   readonly serial: Serial;
+  readonly usb?: unknown;
+  readonly userAgentData?: {
+    readonly platform?: string;
+  };
 }
