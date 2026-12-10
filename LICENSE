@@ -1,13 +1,17 @@
 MIT License
+
 Copyright (c) 2026 GH0ST3CH
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -15,29 +19,50 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
----
+
+================================================================================
 THIRD-PARTY ATTRIBUTIONS
-The ESP32 partition table parser, Smart Flash Extract logic, and in-browser ZIP
-packaging in src/flasher/espPartitionParser.ts and src/pages/WebFlasherPage.tsx
-include code adapted from redihat-labs-flash-extract-tool
-(https://github.com/REDIHAT/redihat-labs-flash-extract-tool).
-This is an independent upstream attribution only and does not imply any
-partnership, endorsement, or affiliation with REDIHAT LABS.
-Upstream License:
-MIT License
-Copyright (c) 2026 REDIHAT LABS
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+================================================================================
+
+1. redihat-labs-flash-extract-tool (MIT License)
+   https://github.com/REDIHAT/redihat-labs-flash-extract-tool
+
+   The ESP32 partition table parser, Smart Flash Extract logic, in-browser ZIP
+   packaging, and Android WebUSB serial integration in
+   `src/flasher/espPartitionParser.ts`, `src/flasher/webusbSerial.mjs`, and
+   `src/pages/WebFlasherPage.tsx` include code adapted from
+   `redihat-labs-flash-extract-tool`.
+
+   This is an independent upstream attribution only and does not imply any
+   partnership, endorsement, or affiliation with REDIHAT LABS.
+
+   MIT License
+
+   Copyright (c) 2026 REDIHAT LABS
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+2. esphome/esp-web-tools (Apache License 2.0)
+   https://github.com/esphome/esp-web-tools
+
+   The WebUSB-to-WebSerial polyfill in `src/flasher/webusbSerial.mjs` (for
+   CP210x, CH340/CH341, FTDI, and CDC-ACM USB-OTG bridges on Android Chrome and
+   non-WebSerial hosts) is derived from `esphome/esp-web-tools` v10.5.2,
+   licensed under the Apache License, Version 2.0. You may obtain a copy of the
+   License at http://www.apache.org/licenses/LICENSE-2.0.
