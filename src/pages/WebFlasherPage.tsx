@@ -372,7 +372,7 @@ export const WebFlasherPage: React.FC = () => {
       } else if (lower.includes('boot_app0')) {
         defaultOffset = '0xe000';
       } else if (lower.includes('merged') || files.length === 0) {
-        defaultOffset = device.family === 'realtek-amebad' ? '0x08000000' : '0x0';
+        defaultOffset = (platformHint === 'realtek-amebad' || device.family === 'realtek-amebad') ? '0x08000000' : '0x0';
       }
 
       const parsed = parseHexOffset(defaultOffset);
@@ -1348,7 +1348,7 @@ export const WebFlasherPage: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={!device.compatible || device.family !== 'espressif' || isBusy}
+                  disabled={!device.compatible || isBusy}
                   onClick={handleReset}
                 >
                   <RotateCcw size={16} />
