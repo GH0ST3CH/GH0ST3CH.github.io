@@ -1,5 +1,5 @@
 import { EsptoolDriver } from './EsptoolDriver';
-import { AMEBAD_DEFAULT_FLASH_SIZE, AmebaDSerialAdapter, parseAmebaNormalBootOutput } from './amebadProtocol.mjs';
+import { AMEBAD_DEFAULT_FLASH_SIZE, AmebaDSerialAdapter, normalizeAmebaFlashAddress, parseAmebaNormalBootOutput } from './amebadProtocol.mjs';
 import type {
   ChipFamily,
   DeviceInfo,
@@ -231,34 +231,44 @@ export class DriverManager {
     if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
       const images = files.filter((f) => f.role !== 'flashloader');
       const flashloaderData = await this.resolveAmebaFlashloaderData(files);
+
+      this.logger.log('info', 'Uploading AmebaD SRAM flashloader...');
+      await this.amebaDriver.initFlashloader(
+        flashloaderData,
+        (w: number, t: number) => onProgress(0, w, t)
+      );
+
       if (eraseBeforeFlash) {
-        const mb = Math.round(eraseSizeBytes / (1024 * 1024));
-        this.logger.log('info', `Running full BW16 flash erase (${mb} MB) before writing...`);
-        await this.amebaDriver.eraseFlashRange(
-          flashloaderData,
-          0,
-          eraseSizeBytes
+        let maxEnd = 0;
+        for (const img of images) {
+          const relOffset = normalizeAmebaFlashAddress(img.offsetNum ?? 0) - 0x08000000;
+          maxEnd = Math.max(maxEnd, relOffset + img.data.length);
+        }
+        const effectiveEraseBytes = Math.max(
+          eraseSizeBytes,
+          Math.ceil(maxEnd / 4096) * 4096
         );
-      } else {
-        this.logger.log('info', 'Uploading AmebaD SRAM flashloader...');
-        await this.amebaDriver.initFlashloader(
-          flashloaderData,
-          (w: number, t: number) => onProgress(0, w, t)
-        );
+        const mb = (effectiveEraseBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '');
+        this.logger.log('info', `Erasing BW16 firmware region (${mb} MB)...`);
+        await this.amebaDriver.eraseRangeWithActiveLoader(0, effectiveEraseBytes);
+        this.logger.log('success', `Erased ${mb} MB flash region.`);
       }
+
       for (let i = 0; i < images.length; i++) {
         const img = images[i];
+        const targetAddr = normalizeAmebaFlashAddress(img.offsetNum ?? 0);
         this.logger.log(
           'info',
-          `Writing AmebaD image ${img.fileName} at ${img.offsetHex}...`
+          `Writing AmebaD image ${img.fileName} at 0x${targetAddr.toString(16)} (${img.offsetHex})...`
         );
         await this.amebaDriver.sendImageBlocks(
           img.data,
-          img.offsetNum ?? 0x08000000,
-          (w: number, t: number) => onProgress(i + 1, w, t)
+          targetAddr,
+          (w: number, t: number) => onProgress(i, w, t)
         );
       }
       this.logger.log('success', 'AmebaD image transfer complete.');
+      await this.amebaDriver.rebootDevice();
       return;
     }
     throw new Error('Cannot flash: connected device is not supported.');
@@ -267,6 +277,9 @@ export class DriverManager {
   async resetDevice(): Promise<void> {
     if (this.activeFamily === 'espressif' && this.espDriver) {
       return this.espDriver.resetDevice();
+    }
+    if (this.activeFamily === 'realtek-amebad' && this.amebaDriver) {
+      return this.amebaDriver.rebootDevice();
     }
     throw new Error('Software reset is not supported for this target; press the physical RST button.');
   }

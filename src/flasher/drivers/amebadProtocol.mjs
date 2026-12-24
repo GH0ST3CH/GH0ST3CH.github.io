@@ -74,6 +74,15 @@ export function buildAmebaDEraseCommand(flashOffset, sizeBytes) {
   return frame;
 }
 
+/**
+ * Normalizes a BW16 / AmebaD firmware offset to its XIP flash address (0x08000000+).
+ * Allows custom files specified as either 0x0 or 0x08000000 to write to SPI flash.
+ */
+export function normalizeAmebaFlashAddress(offset) {
+  const raw = Number(offset) >>> 0;
+  return raw >= 0x08000000 ? raw : (0x08000000 + raw) >>> 0;
+}
+
 export function buildBaudNegotiationFrame(baudRate) {
   const code = AMEBAD_BAUD_CODES[baudRate];
   if (code === undefined) {
@@ -132,18 +141,45 @@ export class AmebaDSerialAdapter {
     }
   }
 
-  async attemptAutoDownloadMode() {
+  async attemptAutoDownloadMode(sequence = 'A') {
     if (typeof this.port.setSignals !== 'function') return;
     try {
-      this.logger.log('info', 'Attempting BW16 / AmebaD DTR/RTS auto-download reset sequence...');
-      await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
-      await sleep(80);
-      await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
-      await sleep(120);
-      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
-      await sleep(80);
+      if (sequence === 'A') {
+        this.logger.log('info', 'Attempting BW16 / AmebaD auto-download (sequence A)...');
+        await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await sleep(80);
+        await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await sleep(120);
+        await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await sleep(80);
+      } else {
+        this.logger.log('info', 'Attempting BW16 / AmebaD auto-download (sequence B)...');
+        // Hold BURN/LOG_TX (DTR) asserted while pulsing EN/RST (RTS)
+        await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await sleep(60);
+        await this.port.setSignals({ dataTerminalReady: true, requestToSend: true });
+        await sleep(120);
+        await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await sleep(160);
+        await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await sleep(80);
+      }
     } catch {
       // Some USB-UART adapters do not expose setSignals
+    }
+  }
+
+  async rebootDevice() {
+    if (typeof this.port.setSignals !== 'function') return;
+    try {
+      this.logger.log('info', 'Restarting BW16 / AmebaD via RTS pulse...');
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await sleep(150);
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await sleep(100);
+      this.logger.log('success', 'Device restart signal sent.');
+    } catch {
+      this.logger.log('warn', 'Could not pulse RTS; press the physical RST button to reboot.');
     }
   }
 
@@ -196,13 +232,21 @@ export class AmebaDSerialAdapter {
   }
 
   async probeDownloadMode() {
-    await this.attemptAutoDownloadMode();
+    await this.attemptAutoDownloadMode('A');
     this.logger.log('info', 'Probing for Realtek AmebaD (BW16 / RTL8720DN) UART download heartbeat (0x15)...');
-    const sample = await this.readBytesWithTimeout(1800, 3);
+    let sample = await this.readBytesWithTimeout(1500, 3);
     if (detectAmebaDNakStream(sample)) {
-      this.logger.log('success', 'AmebaD ROM download mode detected (0x15 NAK stream active).');
+      this.logger.log('success', 'AmebaD ROM download mode detected (sequence A, 0x15 NAK active).');
       return true;
     }
+
+    await this.attemptAutoDownloadMode('B');
+    sample = await this.readBytesWithTimeout(1800, 3);
+    if (detectAmebaDNakStream(sample)) {
+      this.logger.log('success', 'AmebaD ROM download mode detected (sequence B, 0x15 NAK active).');
+      return true;
+    }
+
     this.logger.log(
       'warn',
       'No AmebaD 0x15 download heartbeat detected. Standard AI-Thinker BW16 boards lack auto-reset hardware and require holding BURN while pressing RST on D0/D1 UART.'
@@ -356,6 +400,31 @@ export class AmebaDSerialAdapter {
       `BW16 full flash erase complete (${Math.round(totalSizeBytes / 1024)} KB wiped).`
     );
     if (onProgress) onProgress(100, 'Full flash erase complete');
+  }
+
+  async eraseRangeWithActiveLoader(startOffset, totalSizeBytes, onProgress) {
+    const chunkBytes = 64 * AMEBAD_FLASH_SECTOR_SIZE; // 256 KB per erase command
+    const totalChunks = Math.ceil(totalSizeBytes / chunkBytes);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const offset = startOffset + i * chunkBytes;
+      const size = Math.min(chunkBytes, totalSizeBytes - i * chunkBytes);
+      const cmd = buildAmebaDEraseCommand(offset, size);
+
+      await this.writeBytes(cmd);
+      const ack = await this.readBytesWithTimeout(20000, 1);
+      if (ack.length === 0 || (!ack.includes(AMEBAD_ACK) && !ack.includes(AMEBAD_NAK))) {
+        const hex = ack.length
+          ? Array.from(ack).slice(0, 8).map((b) => `0x${b.toString(16).padStart(2, '0')}`).join(' ')
+          : 'none';
+        throw new Error(
+          `AmebaD erase failed at offset 0x${offset.toString(16)} (no ACK received, rx: ${hex}).`
+        );
+      }
+
+      const pct = Math.round(((i + 1) / totalChunks) * 100);
+      if (onProgress) onProgress(Math.min(100, pct), `Erasing BW16 flash (${Math.min(100, pct)}%)...`);
+    }
   }
 }
 

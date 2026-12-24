@@ -21,6 +21,7 @@ export function buildAmebaDBlock(
 
 export function detectAmebaDNakStream(bytes: Uint8Array): boolean;
 export function buildAmebaDEraseCommand(flashOffset: number, sizeBytes: number): Uint8Array;
+export function normalizeAmebaFlashAddress(offset: number): number;
 export function buildBaudNegotiationFrame(baudRate: number): Uint8Array;
 
 export class AmebaDSerialAdapter {
@@ -29,6 +30,8 @@ export class AmebaDSerialAdapter {
   constructor(port: SerialPort, logger: FlasherLogger);
   open(baudRate?: number): Promise<void>;
   close(): Promise<void>;
+  attemptAutoDownloadMode(sequence?: 'A' | 'B'): Promise<void>;
+  rebootDevice(): Promise<void>;
   probeDownloadMode(): Promise<boolean>;
   sendImageBlocks(
     imageData: Uint8Array,
@@ -43,6 +46,11 @@ export class AmebaDSerialAdapter {
     flashloaderData: Uint8Array,
     startOffset?: number,
     totalSizeBytes?: number,
+    onProgress?: (percent: number, status: string) => void
+  ): Promise<void>;
+  eraseRangeWithActiveLoader(
+    startOffset: number,
+    totalSizeBytes: number,
     onProgress?: (percent: number, status: string) => void
   ): Promise<void>;
 }
